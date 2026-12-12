@@ -257,7 +257,12 @@ async function creditOrder(
     isTest: deps.config.baseUrl === POLAR_SANDBOX_URL ? 1 : 0,
     // Only the first order carries the checkout's browser; later renewals belong to no live session.
     ...(order.billing_reason === "subscription_create"
-      ? parseRevklikIds({ visitorId: order.metadata?.revklik_vid, sessionId: order.metadata?.revklik_sid })
+      ? {
+          ...parseRevklikIds({ visitorId: order.metadata?.revklik_vid, sessionId: order.metadata?.revklik_sid }),
+          // Where the checkout was started (createPolarCheckout puts it on the metadata), like the rupiah orders'
+          // `source`. Allowlist: the same single value apps/server's orderSource accepts.
+          source: order.metadata?.source === "joyoarto" ? "joyoarto" : null,
+        }
       : {}),
   };
 

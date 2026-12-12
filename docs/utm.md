@@ -92,6 +92,8 @@ link in the last column.
 | fit.joyorogo.com to `/harga` | `utm_source=joyofit&utm_medium=referral&utm_campaign=evergreen-site-cloud` |
 | joyorogo.com store buttons (landing, footer, blog, pricing, ...) | One campaign per place: `ct=joyorogo-evergreen-web-<place>` and Play `utm_campaign=evergreen-web-<place>` (`hero`, `closing`, `harga`, `footer`, `blog`, `blog-footer`, `android-section`, `iphone-section`, `ios-sheet`, `about`, `my-*`, `sg-*`, and `noscript` for the static text in `apps/web/index.html`, which a test keeps equal to the helper), from `appStoreUrl(place)` / `playStoreUrl(place)` in `apps/web/src/lib/store-urls.ts`. App Store Connect reports `ct` only with the provider token `pt`: `APP_STORE_PROVIDER_TOKEN` there is `128562062` (the account's provider id, set 2026-11-18). |
 | JoyoRogo app, update gate on iPhone (`/api/config` `app.ios.storeUrl`) | `pt=128562062&ct=joyorogo-evergreen-update` (`apps/server/src/app-version.ts`) |
-| Broadcast email default campaign | `ct=email-2026-10-broadcast` (`apps/server/src/broadcast-campaign.ts`) |
+| Broadcast email, October 2026 campaign | `ct=email-2026-10-broadcast` (`apps/server/src/broadcast-campaign.ts`) |
+| Broadcast email, JoyoArto campaign to Joyo Pro (2026-12) | `arto.joyorogo.com/?utm_source=email&utm_medium=broadcast&utm_campaign=2026-12-joyoarto` (`apps/server/src/broadcast-campaign.ts`) |
+| JoyoRogo web, Beranda JoyoArto card | `arto.joyorogo.com/?utm_source=joyorogo&utm_medium=app&utm_campaign=joyoarto-crosssell` (`apps/web/src/components/joyoarto-card.tsx`; campaign name chosen by the owner, not `evergreen-*`) |
 | Strava activity description (opt-in) | `fit.joyorogo.com/?utm_source=strava&utm_medium=referral&utm_campaign=evergreen-description` |
 | Threads mention bot reply (`packages/api/src/lib/threads-bot/reply.ts`) | none: bare `https://joyorogo.com/` (hidden words) |

@@ -97,8 +97,10 @@ Code: `apps/server/src/joyo-pro.ts`, `findOrCreateJoyoUser` in `packages/api/src
 - `/pro?from=joyoarto`: subhead "Joyo Pro also unlocks JoyoArto", the signed-in email with a reminder to use the same
   Google account, and "Back to JoyoArto" instead of "Not now". An account that is already Pro gets a "You already have
   Joyo Pro" card with the link back.
-- The checkout sends `source: "joyoarto"`. DOKU orders store it in `payment.source` (migration 0075) and come back to
-  `/pembayaran?order=…&from=joyoarto`; Polar checkouts carry it in the Polar metadata and come back to
-  `/pro?polar=success&from=joyoarto`. Once paid, both pages offer "Back to JoyoArto".
+- The checkout sends `source: "joyoarto"`. Rupiah orders (DOKU and Pakasir) store it in `payment.source` (migration
+  0075) when the pending row is written, and come back to `/pembayaran?order=…&from=joyoarto`; Polar checkouts carry it
+  in the Polar metadata, the first paid order of the subscription copies it into `payment.source` (renewals stay null,
+  like their RevKlik ids), and they come back to `/pro?polar=success&from=joyoarto`. Once paid, both pages offer "Back
+  to JoyoArto".
 - The return link is the constant `https://app.arto.joyorogo.com/settings` (`apps/web/src/lib/joyoarto.ts`). `from` is
   an allowlist (`joyoarto` or nothing) on the server and the web, never a URL, so it is not an open redirect.

@@ -16,8 +16,8 @@ const JOYOROGO_PLAY_URL =
 /** JoyoRogo on the App Store, `ct` campaign token per docs/utm.md. */
 const JOYOROGO_APP_STORE_URL = "https://apps.apple.com/id/app/id6823222101?ct=email-2026-10-broadcast";
 
-/** The announcement the admin console opens with (editable there before a test or the full send). */
-export const DEFAULT_CAMPAIGN: Campaign = {
+/** October 2026 announcement to every user (sent); kept for reference and its test. */
+export const KOREKSI_SUARA_CAMPAIGN: Campaign = {
   id: "2026-10-koreksi-suara",
   subject: "Sekarang bisa koreksi hasil scan pakai suara, dan JoyoRogo sudah di Google Play",
   body: `Halo {nama},
@@ -40,3 +40,38 @@ Terima kasih sudah pakai JoyoRogo. Balas email ini kalau ada masukan, saya baca 
 Salam,
 Dzulfikar, JoyoRogo`,
 };
+
+/** JoyoArto landing, tagged per docs/utm.md (email, broadcast, month + topic). */
+export const JOYOARTO_EMAIL_URL =
+  "https://arto.joyorogo.com/?utm_source=email&utm_medium=broadcast&utm_campaign=2026-12-joyoarto";
+
+/**
+ * December 2026: Joyo Pro members learn that their subscription also covers JoyoArto. Pro-only audience. Claims come
+ * from JoyoArto's README and its landing copy (apps/web/src/lib/seo.ts in the joyoarto repo); do not add others.
+ */
+export const JOYOARTO_CAMPAIGN: Campaign = {
+  id: "2026-12-joyoarto",
+  audience: "pro",
+  subject: "Joyo Pro-mu juga berlaku di JoyoArto",
+  body: `Halo {nama},
+
+Terima kasih sudah berlangganan Joyo Pro. Ada satu hal yang mungkin belum kamu tahu: Joyo Pro-mu juga berlaku di **JoyoArto**, aplikasi catatan keuangan pribadi dan keluarga dari kami. Tidak ada biaya tambahan. Cukup masuk pakai akun Google yang sama dengan JoyoRogo, Pro-mu langsung terbaca.
+
+Beberapa hal yang bisa kamu lakukan di JoyoArto:
+
+- **Baca e-statement Bank Jago dan GoPay tanpa login bank.** Unduh PDF-nya dari aplikasi bank, lalu unggah. Saldonya dicek sampai cocok, dan kalau e-statement GoPay ikut diunggah, pembayaran "Gopay - Generic" di Jago kelihatan merchant aslinya. Dengan Joyo Pro, import-nya tanpa batas.
+- **Cek dulu sebelum ambil cicilan mobil.** Masukkan harga, DP, tenor dan bunga dari dealer. JoyoArto menghitungnya dari pemasukan dan pengeluaranmu sendiri, termasuk apakah dana darurat tetap aman dan cicilannya masih wajar dibanding pemasukan.
+- **Catat pengeluaran yang diganti kantor.** Tandai transaksinya "Diganti kantor", lalu buat laporan klaim PDF lengkap dengan foto struknya.
+
+Ada juga Joyo AI untuk tanya soal pengeluaranmu.
+
+Coba di sini: ${JOYOARTO_EMAIL_URL}
+
+JoyoArto masih baru, jadi masukanmu sangat berarti. Balas email ini kalau ada yang kurang atau membingungkan, saya baca sendiri.
+
+Salam,
+Dzulfikar, JoyoRogo`,
+};
+
+/** The announcement the admin console opens with (editable there before a test or the full send). */
+export const DEFAULT_CAMPAIGN: Campaign = JOYOARTO_CAMPAIGN;

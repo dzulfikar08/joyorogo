@@ -59,6 +59,7 @@ import {
 } from "@/components/gain/gain-today";
 import { useWater } from "@/components/water-card";
 import { JoyoFitCard } from "@/components/workout/joyofit-card";
+import { JoyoArtoCard } from "@/components/joyoarto-card";
 import { pickFact } from "@/lib/facts";
 import {
   fmtDateLong,
@@ -571,6 +572,7 @@ function Dashboard({
             <CalibrationNotice notice={summary.calibrationNotice} />
             <ManualTdeeSuggestionCard info={summary.targets.manualTdee} />
             {!maternal && isToday && <TargetPaceNotice pace={targets.datePace} collapsible />}
+            {isToday && <JoyoArtoCard />}
           </>
         );
       case "weight":

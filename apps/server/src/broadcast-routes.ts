@@ -9,6 +9,8 @@ import { user } from "@joyorogo/db/schema/auth";
 import { BATCH_LIMIT, CAMPAIGN_ID_RE, RecipientCountChanged, broadcastStatus, renderFor, sendBroadcast, sendBroadcastTest } from "./broadcast";
 import type { BroadcastDeps } from "./broadcast";
 import { BROADCAST_SENDER, DEFAULT_CAMPAIGN } from "./broadcast-campaign";
+import { CAMPAIGN_AUDIENCES } from "./broadcast-render";
+import type { CampaignAudience } from "./broadcast-render";
 
 type Deps = {
   /** Comma-separated ADMIN_EMAILS: the only inboxes a test mail may go to. */
@@ -25,8 +27,12 @@ const campaignShape = {
   id: z.string().regex(CAMPAIGN_ID_RE, "id: a-z, 0-9 and -, 3 to 40 characters"),
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(20_000),
+  audience: z.enum(["all", "pro"]).optional(),
 };
 const campaignSchema = z.object(campaignShape);
+/** `?audience=` of the status routes; anything else is "all". */
+const audienceParam = (value: string | undefined): CampaignAudience =>
+  CAMPAIGN_AUDIENCES.find((a) => a === value) ?? "all";
 const cliSendSchema = campaignSchema.extend({ recipients: z.array(z.string().min(1)).min(1).max(500), expected: z.number().int().min(0) });
 const previewSchema = z.object({ subject: campaignShape.subject, body: campaignShape.body });
 const sendSchema = campaignSchema.extend({ expected: z.number().int().min(0) });
@@ -73,7 +79,7 @@ export function registerBroadcastRoutes(app: Hono, deps: Deps) {
     if (!CAMPAIGN_ID_RE.test(id)) return c.json({ error: "id: invalid campaign id" }, 400);
     const broadcast = deps.broadcast();
     if (!broadcast) return unavailable(c);
-    return c.json(await broadcastStatus(broadcast, id));
+    return c.json(await broadcastStatus(broadcast, id, audienceParam(c.req.query("audience"))));
   });
 
   // Rendered exactly as it will be mailed, for a sample recipient (the signed-in admin).
@@ -123,7 +129,9 @@ export function registerBroadcastRoutes(app: Hono, deps: Deps) {
     if (!keyed(c)) return c.text("Not Found", 404);
     const broadcast = deps.broadcast();
     if (!broadcast) return unavailable(c);
-    return c.json(await broadcastStatus(broadcast, c.req.query("id") ?? DEFAULT_CAMPAIGN.id));
+    const id = c.req.query("id") ?? DEFAULT_CAMPAIGN.id;
+    const audience = c.req.query("audience") ?? (id === DEFAULT_CAMPAIGN.id ? DEFAULT_CAMPAIGN.audience : undefined);
+    return c.json(await broadcastStatus(broadcast, id, audienceParam(audience)));
   });
 
   // Full send to an explicit list of user ids (frozen with the campaign, so the cron finishes it too).

@@ -371,5 +371,13 @@
       "subIos": "Apple Health, Strava, atau JoyoFit: latihan dan langkah masuk sendiri.",
       "done": "Sumber aktivitas tersambung"
     }
+  },
+  "joyoarto": {
+    "titlePro": "Joyo Pro-mu juga berlaku di JoyoArto",
+    "titleFree": "Joyo Pro juga membuka JoyoArto",
+    "body": "Catatan keuangan keluarga: baca e-statement Bank Jago dan GoPay tanpa login bank. Masuk pakai akun Google yang sama.",
+    "bodyFree": "Catatan keuangan keluarga: baca e-statement Bank Jago dan GoPay tanpa login bank. Gratis untuk mulai.",
+    "open": "Lihat JoyoArto",
+    "dismiss": "Tutup info JoyoArto"
   }
 }

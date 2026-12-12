@@ -12,12 +12,18 @@
 import { DEFAULT_DAY_ZONE } from "@joyorogo/i18n";
 import type { DayZone, Locale } from "@joyorogo/i18n";
 
+/** Who a campaign goes to: every verified user, or only Joyo Pro members (paid period running, household, or comp). */
+export type CampaignAudience = "all" | "pro";
+export const CAMPAIGN_AUDIENCES: readonly CampaignAudience[] = ["all", "pro"];
+
 export type Campaign = {
   id: string;
   subject: string;
   body: string;
   /** Explicit audience (user ids). Absent = every verified user. */
   recipients?: string[];
+  /** Absent = "all". Combines with `recipients` (only the listed users who are also Pro). Frozen with the text. */
+  audience?: CampaignAudience;
 };
 
 /** A date as the recipient's calendar day in `zone` (their own; Jakarta without one): "18 November 2026". */
