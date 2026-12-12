@@ -57,6 +57,9 @@ declare module "cloudflare:workers" {
       REVKLIK_API_URL?: string;
       REVKLIK_TOKEN?: string;
       REVKLIK_SITE_ID?: string;
+      // JoyoArto's own site (sales started from JoyoArto); REVKLIK_TOKEN_JOYOARTO is a secret, needed unless REVKLIK_TOKEN is rvt_.
+      REVKLIK_SITE_ID_JOYOARTO?: string;
+      REVKLIK_TOKEN_JOYOARTO?: string;
       DATASET_USER_IDS?: string;
       DISHWARE_USER_IDS?: string;
       CORRECTION_MEMORY_USER_IDS?: string;

@@ -11,8 +11,30 @@ Every real payment in the `payment` ledger is forwarded to [RevKlik](https://app
 | `REVKLIK_TOKEN` | secret (`wrangler secret put REVKLIK_TOKEN`) | RevKlik site token (`rv_`) or account token (`rvt_`) with scope `events:write`. |
 | `REVKLIK_SITE_ID` | var (wrangler.jsonc) | RevKlik site id; JoyoRogo is `88069ee9-6eac-4dc9-a23b-f5757a4b948e`. |
 | `REVKLIK_API_URL` | var | Default `https://app.revklik.com`. |
+| `REVKLIK_SITE_ID_JOYOARTO` | var (wrangler.jsonc) | JoyoArto's RevKlik site, `e6221e68-6434-4804-8362-93f109739d61`. |
+| `REVKLIK_TOKEN_JOYOARTO` | secret | Site token (`rv_`) of the JoyoArto site with `events:write`. Not needed when `REVKLIK_TOKEN` is an account token (`rvt_`); a site token only writes to its own site. |
 
 Forwarding is off, and every call a no-op, until the token and the site id are both set.
+
+## Which site
+
+Sales started from JoyoArto go to JoyoArto's site, so its revenue shows apart from JoyoRogo's: ledger rows with
+`payment.source = "joyoarto"`, which are DOKU/Pakasir orders opened from JoyoArto's Upgrade link (`/pro?from=joyoarto`),
+Polar orders whose checkout (or subscription) metadata says `source: joyoarto`, and Apple purchases of JoyoArto's own
+StoreKit products (`com.joyodigitama.joyoarto.pro.*`, credited through `/api/internal/joyo-pro/apple`). JoyoArto has no
+Google Play product. Everything else stays on `REVKLIK_SITE_ID`.
+
+The outbox body carries `site: "joyoarto"` for those (stripped before sending). Until `REVKLIK_SITE_ID_JOYOARTO` and a
+token that can write to it are set, they stay queued (not attempted, not parked) and go out on the first flush after.
+
+JoyoArto events carry no `visitor_id` / `session_id`: those come from the tag on joyorogo.com, which reports to JoyoRogo's
+site, and RevKlik resolves them within the event's own site only. JoyoArto sales therefore show on their site without
+utm/referrer attribution; the checkout visits themselves still show on JoyoRogo's site.
+
+Events delivered before the split (JoyoArto orders paid earlier) stay on JoyoRogo's site. Resending them to JoyoArto's
+would count them twice in the portfolio, since RevKlik has no API to delete a server event: moving them needs deleting
+them from JoyoRogo's site in RevKlik first (by `external_id`), then setting their outbox rows' `forwarded_at` to null and
+`attempts` to 0 with `site: "joyoarto"` in the body.
 
 ## What is sent
 

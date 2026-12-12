@@ -315,6 +315,21 @@ describe("RevKlik attribution ids", () => {
   });
 });
 
+describe("ledger source", () => {
+  test("a checkout started from JoyoArto books source joyoarto, renewals too (subscription metadata)", async () => {
+    await send("e1", "order.paid", order({ id: "arto1", metadata: { source: "joyoarto" } }));
+    await send(
+      "e2",
+      "order.paid",
+      order({ id: "arto2", billing_reason: "subscription_cycle", metadata: {}, subscription: subscription({ metadata: { source: "joyoarto" } }) }),
+    );
+    await send("e3", "order.paid", order({ id: "rogo", metadata: { source: "elsewhere" } }));
+    expect((await ledger("arto1"))?.source).toBe("joyoarto");
+    expect((await ledger("arto2"))?.source).toBe("joyoarto");
+    expect((await ledger("rogo"))?.source).toBeNull();
+  });
+});
+
 describe("RevKlik hook", () => {
   test("fires once per paid flip and once per refund, not for duplicates", async () => {
     const seen: string[] = [];

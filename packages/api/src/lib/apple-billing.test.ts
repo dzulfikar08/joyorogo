@@ -6,6 +6,7 @@ import { user } from "@joyorogo/db/schema/auth";
 import { appleSubscription, payment } from "@joyorogo/db/schema/billing";
 
 import {
+  JOYOARTO_APPLE_BUNDLE_ID,
   JOYOFIT_APPLE_BUNDLE_ID,
   JOYOROGO_APPLE_BUNDLE_ID,
   appleBundleIds,
@@ -299,6 +300,24 @@ describe("redeemAppleTransaction", () => {
     const result = await redeemFor("u1", { expiresDate: NOW.getTime() - DAY });
     expect(result).toMatchObject({ ok: true, status: "inactive" });
     expect(await founderUntil("u1")).toBeNull();
+  });
+});
+
+describe("ledger source", () => {
+  test("a JoyoArto StoreKit purchase is booked with source joyoarto; JoyoRogo's own has none", async () => {
+    const saved = opts;
+    opts = { ...opts, bundleIds: [...opts.bundleIds, JOYOARTO_APPLE_BUNDLE_ID] };
+    try {
+      await redeemFor("u1", { bundleId: JOYOARTO_APPLE_BUNDLE_ID, productId: "com.joyodigitama.joyoarto.pro.monthly" });
+      await redeemFor("u2", { transactionId: "2000", originalTransactionId: "1900" });
+    } finally {
+      opts = saved;
+    }
+    const rows = await db.select({ orderId: payment.orderId, source: payment.source }).from(payment);
+    expect(Object.fromEntries(rows.map((row) => [row.orderId, row.source]))).toEqual({
+      "apple:1000": "joyoarto",
+      "apple:2000": null,
+    });
   });
 });
 
