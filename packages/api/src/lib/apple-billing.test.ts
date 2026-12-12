@@ -225,7 +225,7 @@ describe("redeemAppleTransaction", () => {
     const [link] = await db.select().from(appleSubscription);
     expect(link).toMatchObject({ userId: "u1", productId: FIT_MONTHLY, state: "active" });
     const [row] = await db.select().from(payment);
-    expect(row).toMatchObject({ orderId: "apple:1000", status: "paid", amountIdr: 29_000 });
+    expect(row).toMatchObject({ orderId: "apple:1000", status: "paid", amountIdr: 29_000, source: "joyofit" });
   });
 
   test("JoyoFit yearly outside IDR is priced at the yearly plan price", async () => {
@@ -257,7 +257,7 @@ describe("redeemAppleTransaction", () => {
     const [link] = await db.select().from(appleSubscription);
     expect(link).toMatchObject({ originalTransactionId: "900", userId: "u1", state: "active" });
     const [row] = await db.select().from(payment);
-    expect(row).toMatchObject({ orderId: "apple:1000", status: "paid", amountIdr: 29_000 });
+    expect(row).toMatchObject({ orderId: "apple:1000", status: "paid", amountIdr: 29_000, source: null });
   });
 
   test("replay of the same transaction extends once", async () => {

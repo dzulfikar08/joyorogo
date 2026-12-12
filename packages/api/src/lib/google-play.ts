@@ -51,6 +51,11 @@ export function googleProductKind(packageName: string, productId: string): PaidP
   return packageName === DEFAULT_GOOGLE_PLAY_PACKAGE && productId === GOOGLE_PLAY_KELUARGA_PRODUCT_ID ? "keluarga" : "pro";
 }
 
+/** The app that sold a Play order, as the ledger's `payment.source`: "joyofit" for JoyoFit's package, null for JoyoRogo's. */
+export function googleStoreSource(packageName: string): "joyofit" | null {
+  return packageName === JOYOFIT_GOOGLE_PLAY_PACKAGE ? "joyofit" : null;
+}
+
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
 const PUBLISHER_BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
 const PUBLISHER_SCOPE = "https://www.googleapis.com/auth/androidpublisher";

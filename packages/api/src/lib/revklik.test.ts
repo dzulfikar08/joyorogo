@@ -96,6 +96,20 @@ describe("enqueueLedger", () => {
     expect(row?.event.product).toBe("joyorogo");
   });
 
+  test("a sale from JoyoFit or JoyoArto is that app's product; an unknown source stays JoyoRogo", async () => {
+    await insertPayment({ id: "google:GPA.fit" });
+    await insertPayment({ id: "apple:arto", user: "u2" });
+    await insertPayment({ id: "JRG-261201000000-aaaaaaaa", url: "https://checkout.doku.com/x" });
+    await client.executeMultiple(`
+      UPDATE payment SET source = 'joyofit' WHERE order_id = 'google:GPA.fit';
+      UPDATE payment SET source = 'joyoarto' WHERE order_id = 'apple:arto';
+      UPDATE payment SET source = 'other' WHERE order_id = 'JRG-261201000000-aaaaaaaa';
+    `);
+    for (const id of ["google:GPA.fit", "apple:arto", "JRG-261201000000-aaaaaaaa"]) await enqueueLedger(db, id, "paid");
+    const products = Object.fromEntries((await outbox()).map((row) => [row.externalId, row.event.product]));
+    expect(products).toEqual({ "google:GPA.fit": "joyofit", "apple:arto": "joyoarto", "JRG-261201000000-aaaaaaaa": "joyorogo" });
+  });
+
   test("is idempotent per external_id", async () => {
     await insertPayment({ id: "google:GPA.1" });
     expect(await enqueueLedger(db, "google:GPA.1", "paid")).toBe(true);

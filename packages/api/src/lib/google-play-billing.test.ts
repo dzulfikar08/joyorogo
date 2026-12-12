@@ -98,6 +98,7 @@ describe("verifyGooglePurchase", () => {
       userId: "u1",
       status: "paid",
       amountIdr: 15000,
+      source: null,
       months: 1,
     });
     expect((await links())[0]).toMatchObject({
@@ -464,7 +465,7 @@ describe("JoyoFit's Play package", () => {
     expect((await until("u1"))?.toISOString()).toBe("2026-11-16T03:00:00.000Z");
     expect(fit.acks).toEqual([`${FIT_MONTHLY}:${TOKEN}`]);
     expect(fake.acks).toEqual([]);
-    expect((await ledger())[0]?.months).toBe(1);
+    expect((await ledger())[0]).toMatchObject({ months: 1, source: "joyofit" });
     expect((await links())[0]).toMatchObject({ packageName: FIT, productId: FIT_MONTHLY });
   });
 
