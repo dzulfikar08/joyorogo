@@ -321,6 +321,7 @@ export const savedFoodRouter = {
           kcal: foodLog.kcal,
           plateId: foodLog.plateId,
           createdAt: foodLog.createdAt,
+          date: foodLog.date,
         })
         .from(foodLog)
         .where(and(eq(foodLog.userId, userId), gte(foodLog.date, since), ne(foodLog.source, "huawei")))

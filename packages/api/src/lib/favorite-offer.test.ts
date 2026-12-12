@@ -67,6 +67,16 @@ describe("findOffer", () => {
     expect(findOffer([...a, ...b], none, none)?.key).toBe("b");
   });
 
+  test("plates written in the same millisecond: the one for the latest day is the newest", () => {
+    const plate = (id: string, date: string) => [
+      row("nasi putih", { plateId: id, createdAt: 5_000, date }),
+      row("ayam goreng", { plateId: id, createdAt: 5_000, date }),
+    ];
+    const rows = [...plate("p-late", "2026-12-11"), ...plate("p-early", "2026-12-07"), ...plate("p-mid", "2026-12-09")];
+    expect(findOffer(rows, none, none)?.targetId).toBe("p-late");
+    expect(findOffer([...rows].reverse(), none, none)?.targetId).toBe("p-late");
+  });
+
   test("zero kcal (water) is not worth a favorite", () => {
     expect(findOffer([1, 2, 3].map(() => row("air putih", { kcal: 0 })), none, none)).toBeNull();
   });

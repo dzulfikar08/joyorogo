@@ -16,10 +16,12 @@ export type OfferRow = {
   kcal: number;
   plateId: string | null;
   createdAt: number;
+  /** The day it was logged for (YYYY-MM-DD): breaks a tie on createdAt (rows written in the same millisecond). */
+  date?: string;
 };
 
 /** One thing the user logged at once: a single row, or every row of one plate. */
-export type LogEvent<R extends OfferRow = OfferRow> = { names: string[]; rows: R[]; newest: number };
+export type LogEvent<R extends OfferRow = OfferRow> = { names: string[]; rows: R[]; newest: number; date: string };
 
 /** A habit worth saving: save it with `foodId` (one food) or `plateId` (a combo). */
 export type FavoriteOffer = {
@@ -48,7 +50,7 @@ export function groupEvents<R extends OfferRow>(rows: readonly R[]): LogEvent<R>
   const events: LogEvent<R>[] = [];
   for (const row of rows) {
     if (row.plateId === null) {
-      events.push({ names: [row.name], rows: [row], newest: row.createdAt });
+      events.push({ names: [row.name], rows: [row], newest: row.createdAt, date: row.date ?? "" });
       continue;
     }
     const group = byPlate.get(row.plateId);
@@ -60,6 +62,7 @@ export function groupEvents<R extends OfferRow>(rows: readonly R[]): LogEvent<R>
       names: group.map((row) => row.name),
       rows: group,
       newest: Math.max(...group.map((row) => row.createdAt)),
+      date: group.reduce((max, row) => ((row.date ?? "") > max ? (row.date ?? "") : max), ""),
     });
   }
   return events;
@@ -92,7 +95,10 @@ export function findOffer(
     }
   }
   if (!best) return null;
-  const latest = best.events.find((event) => event.newest === best.newest)!;
+  // Newest log; on a createdAt tie, the one for the latest day.
+  const latest = best.events
+    .filter((event) => event.newest === best.newest)
+    .reduce((a, b) => (b.date > a.date ? b : a));
   const kcal = latest.rows.reduce((sum, row) => sum + row.kcal, 0);
   if (!(kcal > 0)) return null;
   const first = latest.rows[0]!;
