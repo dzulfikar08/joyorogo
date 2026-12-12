@@ -1,9 +1,11 @@
 # Joyo Keluarga: design
 
-Status: phases 1 to 6 built as code on branch `pricing/joyo-keluarga-design` (PR #42), behind `KELUARGA_ENABLED` (off)
-and, on iOS, `KELUARGA_IOS_ENABLED` (off). Not deployed, no remote migration, no store or Polar products, nothing
-published (native needs a store build). Phase 7 is notes only (section 11). Written 2026-11-17 against `origin/main` at
-`e750f24e`; section 10 lists what was built and where the code differs from the first draft.
+Status (2026-12-13): **on sale on the web** (rupiah bank transfer via DOKU, and card via Polar). The owner approved the
+launch and `KELUARGA_ENABLED` is `"on"` in production (API version `f03cf728`, deployed from `main` plus the flag, which
+also released PRs #48 to #51). Android: the Play subscription `keluarga` is active, but no Play build shows Keluarga yet
+(the last store builds are from 2026-11-02), so it sells there from the next Play build. iOS stays behind
+`KELUARGA_IOS_ENABLED` (off) until App Review answers case 103023124165 (section 4.5). The design below was written
+2026-11-17 against `origin/main` at `e750f24e`; section 10 lists what was built.
 
 Joyo Keluarga is a second paid plan. One person pays. Up to 5 people in one household get Joyo Pro, the payer included.
 Everything below that is not read from the code or a cited page is marked [INFERENCE] or [TO VERIFY].
