@@ -4,7 +4,7 @@ import { user } from "@joyorogo/db/schema/auth";
 import { appleSubscription, payment } from "@joyorogo/db/schema/billing";
 import type { Database } from "@joyorogo/db";
 
-import { appleAccountToken, appleProduct } from "./apple";
+import { appleAccountToken, appleProduct, appleStoreSource } from "./apple";
 import type { AppleNotification, AppleTransaction } from "./apple";
 import { notifyLedger } from "./revklik";
 import type { LedgerHook } from "./revklik";
@@ -105,6 +105,7 @@ async function creditTransaction(
           months,
           isTest: transaction.environment === "Sandbox" ? 1 : 0,
           product: ledgerProduct(product),
+          source: appleStoreSource(transaction.productId),
         })
         .onConflictDoNothing(),
       db

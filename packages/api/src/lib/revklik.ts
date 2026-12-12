@@ -20,15 +20,44 @@ const FLUSH_PARALLEL = 5;
 /** Minutes to wait before attempt n+1 after n failures; the 5-minute cron is the floor. */
 const BACKOFF_MS = [0, 5, 15, 45, 120, 360].map((minutes) => minutes * 60_000);
 
-export type RevklikEnv = { REVKLIK_API_URL?: string; REVKLIK_TOKEN?: string; REVKLIK_SITE_ID?: string };
-export type RevklikConfig = { apiUrl: string; token: string; siteId: string };
+export type RevklikEnv = {
+  REVKLIK_API_URL?: string;
+  REVKLIK_TOKEN?: string;
+  REVKLIK_SITE_ID?: string;
+  /** JoyoArto's own RevKlik site: sales started from JoyoArto (web checkout or its StoreKit products) go there. */
+  REVKLIK_SITE_ID_JOYOARTO?: string;
+  /** Token for that site. Optional when REVKLIK_TOKEN is an account token (rvt_), which writes to every owned site. */
+  REVKLIK_TOKEN_JOYOARTO?: string;
+};
+export type RevklikTarget = { token: string; siteId: string };
+export type RevklikConfig = RevklikTarget & {
+  apiUrl: string;
+  /** null = JoyoArto routing not configured: its events wait in the outbox, never sent to the JoyoRogo site. */
+  joyoarto: RevklikTarget | null;
+};
+
+/** The RevKlik site an outbox event goes to. Absent on events queued before routing, which are all JoyoRogo's. */
+export type RevklikSite = "joyorogo" | "joyoarto";
 
 /** null = forwarding off (no token or no site id): nothing is sent, nothing fails. */
 export function revklikConfig(env: RevklikEnv): RevklikConfig | null {
   const token = env.REVKLIK_TOKEN?.trim();
   const siteId = env.REVKLIK_SITE_ID?.trim();
   if (!token || !siteId) return null;
-  return { apiUrl: (env.REVKLIK_API_URL?.trim() || REVKLIK_DEFAULT_API_URL).replace(/\/$/, ""), token, siteId };
+  const artoSiteId = env.REVKLIK_SITE_ID_JOYOARTO?.trim();
+  // A site token (rv_) only writes to its own site, so JoyoRogo's cannot stand in for JoyoArto's.
+  const artoToken = env.REVKLIK_TOKEN_JOYOARTO?.trim() || (token.startsWith("rvt_") ? token : "");
+  return {
+    apiUrl: (env.REVKLIK_API_URL?.trim() || REVKLIK_DEFAULT_API_URL).replace(/\/$/, ""),
+    token,
+    siteId,
+    joyoarto: artoSiteId && artoToken ? { token: artoToken, siteId: artoSiteId } : null,
+  };
+}
+
+/** RevKlik site of a ledger row: JoyoArto's when the sale started there, else JoyoRogo's. */
+export function ledgerSite(source: string | null | undefined): RevklikSite {
+  return source === "joyoarto" ? "joyoarto" : "joyorogo";
 }
 
 const RK_ID = /^[A-Za-z0-9_-]{8,64}$/;
@@ -69,6 +98,8 @@ type LedgerRow = {
   revklikSessionId: string | null;
   /** "keluarga" = a Joyo Keluarga order; null/absent = Pro. */
   product?: "keluarga" | null;
+  /** The app the sale came from when not JoyoRogo ("joyofit", "joyoarto"); null/absent = JoyoRogo. */
+  source?: string | null;
 };
 
 export type RevklikEventBody = {
@@ -84,6 +115,8 @@ export type RevklikEventBody = {
   /** Sales only: the web visitor/session that opened the checkout; RevKlik inherits its utm/referrer/geo. */
   visitor_id?: string;
   session_id?: string;
+  /** Routing only, stripped before sending: "joyoarto" = JoyoArto's site; absent = JoyoRogo's. */
+  site?: "joyoarto";
 };
 
 /** Canonical RevKlik rail of a ledger row. DOKU and Pakasir share JRG- ids; Pakasir rows carry a pakasir.com payment link. */
@@ -136,6 +169,9 @@ export function buildLedgerEvent(
       ? { plan: "keluarga", period, months: row.months, environment: "production" }
       : { plan: period, months: row.months, environment: "production" };
   if (rail === "polar" && row.chargedTaxMinor) props.tax_minor = row.chargedTaxMinor;
+  // The visitor/session ids come from the tag on joyorogo.com (JoyoRogo's site). RevKlik resolves them within the
+  // event's own site only, so on JoyoArto's site they would name a visitor it never saw: leave them off there.
+  const arto = ledgerSite(row.source) === "joyoarto";
   return {
     name: refund ? "refund" : options.renewal ? "renewal" : "purchase",
     revenue: refund ? -money.revenue : money.revenue,
@@ -146,8 +182,9 @@ export function buildLedgerEvent(
     product: REVKLIK_PRODUCT,
     props,
     occurred_at: (refund ? (options.refundedAt ?? row.paidAt) : row.paidAt).toISOString(),
-    ...(!refund && row.revklikVisitorId ? { visitor_id: row.revklikVisitorId } : {}),
-    ...(!refund && row.revklikSessionId ? { session_id: row.revklikSessionId } : {}),
+    ...(!refund && !arto && row.revklikVisitorId ? { visitor_id: row.revklikVisitorId } : {}),
+    ...(!refund && !arto && row.revklikSessionId ? { session_id: row.revklikSessionId } : {}),
+    ...(arto ? { site: "joyoarto" as const } : {}),
   };
 }
 
@@ -166,6 +203,7 @@ const ledgerColumns = {
   revklikVisitorId: payment.revklikVisitorId,
   revklikSessionId: payment.revklikSessionId,
   product: payment.product,
+  source: payment.source,
 };
 
 const realMoneyRow = or(isNull(payment.isTest), ne(payment.isTest, 1));
@@ -258,6 +296,8 @@ function dueNow(row: { attempts: number; lastAttemptAt: Date | null }, now: numb
 /**
  * Sends queued events. 2xx = delivered; 4xx other than 408/429 = parked (attempts jump to the cap, last_error kept);
  * 5xx, 408, 429 and network errors retry with backoff until MAX_ATTEMPTS, then park. Returns zeros when forwarding is off.
+ * Each event goes to its own site (`site` in the body, stripped before sending); JoyoArto events wait while JoyoArto's
+ * site is not configured, so they never land on JoyoRogo's.
  */
 export async function flushOutbox(
   db: Database,
@@ -272,7 +312,13 @@ export async function flushOutbox(
   const pending = await db
     .select()
     .from(revklikOutbox)
-    .where(and(isNull(revklikOutbox.forwardedAt), lt(revklikOutbox.attempts, MAX_ATTEMPTS)))
+    .where(
+      and(
+        isNull(revklikOutbox.forwardedAt),
+        lt(revklikOutbox.attempts, MAX_ATTEMPTS),
+        config.joyoarto ? undefined : sql`coalesce(json_extract(${revklikOutbox.body}, '$.site'), '') != 'joyoarto'`,
+      ),
+    )
     .orderBy(asc(revklikOutbox.createdAt), asc(revklikOutbox.externalId))
     .limit(FLUSH_BATCH * 3);
   const due = pending.filter((row) => dueNow(row, nowMs)).slice(0, FLUSH_BATCH);
@@ -281,10 +327,13 @@ export async function flushOutbox(
     let status = 0;
     let error = "";
     try {
+      const { site, ...event } = JSON.parse(row.body) as RevklikEventBody;
+      const target: RevklikTarget | null = site === "joyoarto" ? config.joyoarto : config;
+      if (!target) throw new Error(`no RevKlik site configured for ${site}`);
       const response = await fetcher(`${config.apiUrl}/api/v1/events/server`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${config.token}` },
-        body: JSON.stringify({ ...(JSON.parse(row.body) as object), site_id: config.siteId }),
+        headers: { "content-type": "application/json", authorization: `Bearer ${target.token}` },
+        body: JSON.stringify({ ...event, site_id: target.siteId }),
       });
       status = response.status;
       if (!response.ok) error = `http ${status}: ${(await response.text().catch(() => "")).slice(0, 200)}`;

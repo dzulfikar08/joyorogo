@@ -255,6 +255,9 @@ async function creditOrder(
     fxRateIdr: fx?.rate ?? null,
     fxSource: fx?.source ?? null,
     isTest: deps.config.baseUrl === POLAR_SANDBOX_URL ? 1 : 0,
+    // A checkout started from JoyoArto says so in its metadata, which Polar copies to the subscription, so renewals
+    // keep it too (RevKlik books them on JoyoArto's site).
+    source: (order.metadata?.source ?? order.subscription?.metadata?.source) === "joyoarto" ? "joyoarto" : null,
     // Only the first order carries the checkout's browser; later renewals belong to no live session.
     ...(order.billing_reason === "subscription_create"
       ? parseRevklikIds({ visitorId: order.metadata?.revklik_vid, sessionId: order.metadata?.revklik_sid })

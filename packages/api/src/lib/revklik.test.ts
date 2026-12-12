@@ -4,7 +4,15 @@ import { eq } from "drizzle-orm";
 
 import { revklikOutbox } from "@joyorogo/db/schema/billing";
 
-import { backfillLedger, enqueueLedger, flushOutbox, parseRevklikIds, revklikConfig, sweepRecentLedger } from "./revklik";
+import {
+  backfillLedger,
+  enqueueLedger,
+  flushOutbox,
+  ledgerSite,
+  parseRevklikIds,
+  revklikConfig,
+  sweepRecentLedger,
+} from "./revklik";
 import type { RevklikEventBody } from "./revklik";
 
 const { client, db } = await d1TestDb();
@@ -25,10 +33,11 @@ const insertPayment = (row: {
   url?: string;
   vid?: string;
   sid?: string;
+  source?: string;
 }) =>
   client.execute({
-    sql: `INSERT INTO payment (order_id, user_id, amount_idr, status, months, is_test, paid_at, charged_currency, charged_amount_minor, charged_tax_minor, payment_url, revklik_visitor_id, revklik_session_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO payment (order_id, user_id, amount_idr, status, months, is_test, paid_at, charged_currency, charged_amount_minor, charged_tax_minor, payment_url, revklik_visitor_id, revklik_session_id, source)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       row.id,
       row.user ?? "u1",
@@ -43,6 +52,7 @@ const insertPayment = (row: {
       row.url ?? null,
       row.vid ?? null,
       row.sid ?? null,
+      row.source ?? null,
     ],
   });
 
@@ -212,7 +222,7 @@ describe("backfillLedger", () => {
 });
 
 describe("flushOutbox", () => {
-  const config = { apiUrl: "https://rk.test", token: "rvt_x", siteId: "site-1" };
+  const config = { apiUrl: "https://rk.test", token: "rvt_x", siteId: "site-1", joyoarto: null };
   const respond = (status: number) => {
     const calls: { url: string; auth: string | null; body: Record<string, unknown> }[] = [];
     const fetcher = (async (url: string, init: RequestInit) => {
@@ -278,5 +288,92 @@ describe("flushOutbox", () => {
     expect(rows["apple:5xx"]?.lastError).toContain("503");
     expect(rows["apple:4xx"]).toMatchObject({ attempts: 6 });
     expect(await db.select().from(revklikOutbox).where(eq(revklikOutbox.externalId, "apple:4xx"))).toHaveLength(1);
+  });
+});
+
+describe("JoyoArto site routing", () => {
+  const vid = "3f2a9c1e-7b64-4d0a-9e55-0c1d2e3f4a5b";
+  const sid = "9d8c7b6a-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+  const base = { apiUrl: "https://rk.test", token: "rv_rogo", siteId: "site-rogo" };
+  const routed = { ...base, joyoarto: { token: "rv_arto", siteId: "site-arto" } };
+  const recorder = () => {
+    const calls: { auth: string | null; body: Record<string, unknown> }[] = [];
+    const fetcher = (async (_url: string, init: RequestInit) => {
+      calls.push({ auth: new Headers(init.headers).get("authorization"), body: JSON.parse(init.body as string) });
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch;
+    return { calls, fetcher };
+  };
+
+  test("ledgerSite: only source joyoarto leaves JoyoRogo's site", () => {
+    expect(ledgerSite("joyoarto")).toBe("joyoarto");
+    expect(ledgerSite("joyofit")).toBe("joyorogo");
+    expect(ledgerSite(null)).toBe("joyorogo");
+  });
+
+  test("revklikConfig: JoyoArto needs its site id and a token that can write to it", () => {
+    const env = { REVKLIK_TOKEN: "rv_rogo", REVKLIK_SITE_ID: "site-rogo" };
+    expect(revklikConfig(env)?.joyoarto).toBeNull();
+    // A site token is bound to JoyoRogo's site, so it is not reused.
+    expect(revklikConfig({ ...env, REVKLIK_SITE_ID_JOYOARTO: "site-arto" })?.joyoarto).toBeNull();
+    expect(revklikConfig({ ...env, REVKLIK_SITE_ID_JOYOARTO: "site-arto", REVKLIK_TOKEN_JOYOARTO: "rv_arto" })?.joyoarto).toEqual({
+      token: "rv_arto",
+      siteId: "site-arto",
+    });
+    // An account token writes to every owned site.
+    expect(
+      revklikConfig({ REVKLIK_TOKEN: "rvt_acct", REVKLIK_SITE_ID: "site-rogo", REVKLIK_SITE_ID_JOYOARTO: "site-arto" })?.joyoarto,
+    ).toEqual({ token: "rvt_acct", siteId: "site-arto" });
+  });
+
+  test("a JoyoArto sale and its refund are marked for JoyoArto's site, without joyorogo.com's visitor ids", async () => {
+    await insertPayment({ id: "JRG-260101000000-aaaaaaaa", vid, sid, source: "joyoarto", status: "failed" });
+    await insertPayment({ id: "JRG-260101000000-bbbbbbbb", user: "u2", vid, sid });
+    await enqueueLedger(db, "JRG-260101000000-aaaaaaaa", "paid", { rail: "doku" });
+    await enqueueLedger(db, "JRG-260101000000-aaaaaaaa", "refund", { rail: "doku" });
+    await enqueueLedger(db, "JRG-260101000000-bbbbbbbb", "paid", { rail: "doku" });
+    const byId = Object.fromEntries((await outbox()).map((row) => [row.externalId, row.event]));
+    const arto = byId["JRG-260101000000-aaaaaaaa"];
+    expect(arto).toMatchObject({ site: "joyoarto", product: "joyorogo", revenue: 29_000 });
+    expect("visitor_id" in (arto ?? {})).toBe(false);
+    expect("session_id" in (arto ?? {})).toBe(false);
+    expect(byId["JRG-260101000000-aaaaaaaa:refund"]).toMatchObject({ site: "joyoarto", revenue: -29_000 });
+    expect(byId["JRG-260101000000-bbbbbbbb"]).toMatchObject({ visitor_id: vid, session_id: sid });
+    expect("site" in (byId["JRG-260101000000-bbbbbbbb"] ?? {})).toBe(false);
+  });
+
+  test("backfill marks JoyoArto rows too", async () => {
+    await insertPayment({ id: "apple:arto", source: "joyoarto" });
+    await backfillLedger(db);
+    expect((await outbox())[0]?.event.site).toBe("joyoarto");
+  });
+
+  test("flush sends each event to its site with that site's token, and strips the routing field", async () => {
+    await insertPayment({ id: "apple:rogo" });
+    await insertPayment({ id: "apple:arto", user: "u2", source: "joyoarto" });
+    await enqueueLedger(db, "apple:rogo", "paid");
+    await enqueueLedger(db, "apple:arto", "paid");
+    const rec = recorder();
+    expect(await flushOutbox(db, routed, { fetcher: rec.fetcher })).toEqual({ sent: 2, failed: 0, parked: 0 });
+    const byId = Object.fromEntries(rec.calls.map((call) => [call.body.external_id, call]));
+    expect(byId["apple:rogo"]).toMatchObject({ auth: "Bearer rv_rogo", body: { site_id: "site-rogo" } });
+    expect(byId["apple:arto"]).toMatchObject({ auth: "Bearer rv_arto", body: { site_id: "site-arto" } });
+    expect("site" in (byId["apple:arto"]?.body ?? {})).toBe(false);
+  });
+
+  test("without JoyoArto's site, its events wait untouched and go out once it is set", async () => {
+    await insertPayment({ id: "apple:rogo" });
+    await insertPayment({ id: "apple:arto", user: "u2", source: "joyoarto" });
+    await enqueueLedger(db, "apple:rogo", "paid");
+    await enqueueLedger(db, "apple:arto", "paid");
+    const first = recorder();
+    expect(await flushOutbox(db, { ...base, joyoarto: null }, { fetcher: first.fetcher })).toEqual({ sent: 1, failed: 0, parked: 0 });
+    expect(first.calls.map((call) => call.body.external_id)).toEqual(["apple:rogo"]);
+    const waiting = (await outbox()).find((row) => row.externalId === "apple:arto");
+    expect(waiting).toMatchObject({ attempts: 0, forwardedAt: null, lastError: null });
+
+    const later = recorder();
+    expect(await flushOutbox(db, routed, { fetcher: later.fetcher })).toEqual({ sent: 1, failed: 0, parked: 0 });
+    expect(later.calls[0]).toMatchObject({ auth: "Bearer rv_arto", body: { external_id: "apple:arto", site_id: "site-arto" } });
   });
 });

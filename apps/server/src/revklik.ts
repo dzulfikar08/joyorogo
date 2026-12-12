@@ -4,7 +4,8 @@ import type { Database } from "@joyorogo/db";
 
 /**
  * RevKlik revenue forwarding for this Worker (docs/revklik-forwarding.md). Off (every call a no-op) until REVKLIK_TOKEN
- * and REVKLIK_SITE_ID are set, so self-hosts are unaffected.
+ * and REVKLIK_SITE_ID are set, so self-hosts are unaffected. Sales started from JoyoArto go to REVKLIK_SITE_ID_JOYOARTO
+ * (with REVKLIK_TOKEN_JOYOARTO) and wait in the outbox until that is set.
  */
 export function createRevklik(deps: { env: RevklikEnv; getDb: () => Database }) {
   const config = revklikConfig(deps.env);
