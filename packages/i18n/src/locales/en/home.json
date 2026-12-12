@@ -386,5 +386,13 @@
       "subIos": "Apple Health, Strava or JoyoFit: workouts and steps arrive on their own.",
       "done": "Activity source connected"
     }
+  },
+  "joyoarto": {
+    "titlePro": "Your Joyo Pro also works in JoyoArto",
+    "titleFree": "Joyo Pro also unlocks JoyoArto",
+    "body": "A family finance ledger: reads Bank Jago and GoPay e-statements without a bank login. Sign in with the same Google account.",
+    "bodyFree": "A family finance ledger: reads Bank Jago and GoPay e-statements without a bank login. Free to start.",
+    "open": "See JoyoArto",
+    "dismiss": "Close JoyoArto info"
   }
 }

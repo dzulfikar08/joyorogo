@@ -604,8 +604,11 @@ export interface AccuracyReport {
 }
 
 /** Announcement mail (/api/admin/broadcast): the console's starting text and the sender it goes out as. */
+/** Who an announcement goes to: every verified user, or Joyo Pro members only. */
+export type BroadcastAudience = "all" | "pro";
+
 export interface BroadcastConfig {
-  campaign: { id: string; subject: string; body: string };
+  campaign: { id: string; subject: string; body: string; audience?: BroadcastAudience };
   sender: { email: string; name: string; replyTo?: string };
   batchLimit: number;
 }
@@ -613,6 +616,8 @@ export interface BroadcastConfig {
 export interface BroadcastStatus {
   id: string;
   state: "idle" | "sending" | "done";
+  /** The frozen audience once started; before that, the one asked for. */
+  audience: BroadcastAudience;
   eligible: number;
   optedOut: number;
   sent: number;
@@ -621,7 +626,7 @@ export interface BroadcastStatus {
   startedAt: number | null;
   finishedAt: number | null;
   /** What a started campaign sends: frozen at the first confirmed send. */
-  campaign: { id: string; subject: string; body: string } | null;
+  campaign: { id: string; subject: string; body: string; audience?: BroadcastAudience } | null;
 }
 
 export interface BroadcastSendResult {

@@ -1,7 +1,8 @@
 import type { SendEmail } from "@cloudflare/workers-types";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 
 import { readChunked } from "@joyorogo/api/lib/d1";
+import { PRO_UNTIL_RAW_SQL } from "@joyorogo/api/lib/household";
 import type { StickersBucket } from "@joyorogo/api/lib/sticker";
 import type { Database } from "@joyorogo/db";
 import { DEFAULT_REGION, resolveDayZone } from "@joyorogo/i18n";
@@ -12,7 +13,7 @@ import { emailLog } from "@joyorogo/db/schema/billing";
 
 import { BROADCAST_SENDER } from "./broadcast-campaign";
 import { formatDateWib, renderBroadcast } from "./broadcast-render";
-import type { Campaign, RenderedMail } from "./broadcast-render";
+import type { Campaign, CampaignAudience, RenderedMail } from "./broadcast-render";
 import { claimEmail } from "./email";
 import { INTERNAL_EMAILS } from "./internal-accounts";
 import { listOptedOut, signUnsubscribeToken } from "./unsubscribe";
@@ -20,7 +21,8 @@ import { listOptedOut, signUnsubscribeToken } from "./unsubscribe";
 /**
  * One-time announcement mail to every user.
  *
- * - Recipients: users with a verified email (only the ids in `campaign.recipients` when given), minus opt-outs (R2 `email-optout/`).
+ * - Recipients: users with a verified email (only the ids in `campaign.recipients` when given; only Joyo Pro members
+ *   with `campaign.audience = "pro"`), minus opt-outs (R2 `email-optout/`).
  *   There is no banned/deleted flag on `user`: a deleted account has no row.
  * - Once per user and campaign: the email_log row (kind `broadcast:<id>`,
  *   ref = user id, UNIQUE(kind, ref)) is claimed BEFORE the send, like every
@@ -69,7 +71,9 @@ type BroadcastState = Campaign & {
 export type BroadcastStatus = {
   id: string;
   state: "idle" | "sending" | "done";
-  /** Users with a verified email. */
+  /** Who the campaign goes to (the frozen one once started). */
+  audience: CampaignAudience;
+  /** Users with a verified email (Pro members only for a "pro" campaign). */
   eligible: number;
   /** Eligible users who opted out. */
   optedOut: number;
@@ -162,10 +166,18 @@ const writeState = (bucket: StickersBucket, state: BroadcastState) =>
   bucket.put(stateKey(state.id), JSON.stringify(state), { httpMetadata: { contentType: "application/json" } });
 
 /**
- * Verified users minus our own logins, in id order; only `recipients` when given. The id list is caller-sized (up to 500
- * from the CLI) and D1 binds 100 values per statement, so it is read in slices and put back in id order.
+ * Joyo Pro right now, by the rule every Pro gate uses: a comp (`tier = 'founder'`) or a paid period still running, the
+ * person's own or their Joyo Keluarga household's (`PRO_UNTIL_RAW_SQL`, lib/household.ts).
  */
-async function readAudience(db: Database, recipients: string[] | undefined) {
+const isProNow = (now: number) => or(eq(user.tier, "founder"), gt(sql`(${sql.raw(PRO_UNTIL_RAW_SQL)})`, now));
+
+/**
+ * Verified users minus our own logins, in id order; only `recipients` when given, only Pro members for `audience`
+ * "pro". The id list is caller-sized (up to 500 from the CLI) and D1 binds 100 values per statement, so it is read in
+ * slices and put back in id order.
+ */
+async function readAudience(db: Database, recipients: string[] | undefined, audience: CampaignAudience = "all") {
+  const proOnly = audience === "pro" ? isProNow(Date.now()) : undefined;
   const read = (ids?: string[]) =>
     db
       .select({ id: user.id, name: user.name, email: user.email, founderUntil: user.founderUntil, timezone: profile.timezone, profileId: profile.userId })
@@ -177,20 +189,22 @@ async function readAudience(db: Database, recipients: string[] | undefined) {
           eq(user.emailVerified, true),
           notInArray(user.email, [...INTERNAL_EMAILS]),
           ids ? inArray(user.id, ids) : undefined,
+          proOnly,
         ),
       )
       .orderBy(user.id);
   if (!recipients) return read();
-  const rows = await readChunked([...new Set(recipients)], (ids) => read(ids), { reserved: INTERNAL_EMAILS.length + 1 });
+  // Reserved: the verified flag, and the Pro filter's tier and time.
+  const rows = await readChunked([...new Set(recipients)], (ids) => read(ids), { reserved: INTERNAL_EMAILS.length + 3 });
   return rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /** Everyone who could get this campaign, sorted into who is done, opted out, given up on, and still to mail. */
-async function audience(deps: BroadcastDeps, campaign: Pick<Campaign, "id" | "recipients">, state: BroadcastState | null) {
+async function audience(deps: BroadcastDeps, campaign: Pick<Campaign, "id" | "recipients" | "audience">, state: BroadcastState | null) {
   const campaignId = campaign.id;
   const kind = `broadcast:${campaignId}` as const;
   const [userRows, optedOut, sentRows] = await Promise.all([
-    readAudience(deps.db, campaign.recipients),
+    readAudience(deps.db, campaign.recipients, campaign.audience),
     listOptedOut(deps.bucket),
     deps.db.select({ ref: emailLog.ref }).from(emailLog).where(eq(emailLog.kind, kind)),
   ]);
@@ -214,12 +228,18 @@ async function audience(deps: BroadcastDeps, campaign: Pick<Campaign, "id" | "re
   };
 }
 
-export async function broadcastStatus(deps: BroadcastDeps, campaignId: string): Promise<BroadcastStatus> {
+/** `audience` is what the console has picked for a campaign not started yet; a started one keeps its frozen audience. */
+export async function broadcastStatus(
+  deps: BroadcastDeps,
+  campaignId: string,
+  audienceChoice: CampaignAudience = "all",
+): Promise<BroadcastStatus> {
   const state = await readState(deps.bucket, campaignId);
-  const who = await audience(deps, state ?? { id: campaignId }, state);
+  const who = await audience(deps, state ?? { id: campaignId, audience: audienceChoice }, state);
   return {
     id: campaignId,
     state: state ? state.status : "idle",
+    audience: state ? (state.audience ?? "all") : audienceChoice,
     eligible: who.eligible.length,
     optedOut: who.optedOut.length,
     sent: who.sent.length,
@@ -227,7 +247,9 @@ export async function broadcastStatus(deps: BroadcastDeps, campaignId: string): 
     remaining: who.pending.length,
     startedAt: state?.startedAt ?? null,
     finishedAt: state?.finishedAt ?? null,
-    campaign: state ? { id: state.id, subject: state.subject, body: state.body, recipients: state.recipients } : null,
+    campaign: state
+      ? { id: state.id, subject: state.subject, body: state.body, recipients: state.recipients, audience: state.audience }
+      : null,
   };
 }
 
@@ -302,7 +324,7 @@ async function finishBatch(deps: BroadcastDeps, state: BroadcastState, limit: nu
   const batch = await runBatch(deps, state, limit);
   // Failures first: the status below reads them back to know who was given up on.
   await writeState(deps.bucket, state);
-  const status = await broadcastStatus(deps, state.id);
+  const status = await broadcastStatus(deps, state.id, state.audience);
   const next: BroadcastState =
     status.remaining === 0 ? { ...state, status: "done", finishedAt: state.finishedAt ?? Date.now() } : state;
   if (next !== state) await writeState(deps.bucket, next);

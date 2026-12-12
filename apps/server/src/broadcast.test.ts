@@ -7,7 +7,7 @@ import type { StickersBucket } from "@joyorogo/api/lib/sticker";
 
 import { BATCH_LIMIT, RecipientCountChanged, broadcastStatus, runBroadcastTick, sendBroadcast, sendBroadcastTest } from "./broadcast";
 import type { BroadcastDeps } from "./broadcast";
-import { BROADCAST_SENDER, DEFAULT_CAMPAIGN } from "./broadcast-campaign";
+import { BROADCAST_SENDER, DEFAULT_CAMPAIGN, JOYOARTO_CAMPAIGN, KOREKSI_SUARA_CAMPAIGN } from "./broadcast-campaign";
 import { firstName, renderBroadcast } from "./broadcast-render";
 import { registerBroadcastRoutes } from "./broadcast-routes";
 import { listOptedOut, recordOptOut, registerUnsubscribeRoutes, signUnsubscribeToken, verifyUnsubscribeToken } from "./unsubscribe";
@@ -148,8 +148,8 @@ describe("renderBroadcast", () => {
     expect(mail.html).toContain(`<a href="${url}"`);
   });
 
-  test("the default announcement: Indonesian copy, store links filled, one footer, no images or emoji", () => {
-    const mail = renderBroadcast({ campaign: DEFAULT_CAMPAIGN, name: "Rina Putri", unsubscribeUrl: url });
+  test("the October announcement: Indonesian copy, store links filled, one footer, no images or emoji", () => {
+    const mail = renderBroadcast({ campaign: KOREKSI_SUARA_CAMPAIGN, name: "Rina Putri", unsubscribeUrl: url });
     expect(mail.subject).toBe("Sekarang bisa koreksi hasil scan pakai suara, dan JoyoRogo sudah di Google Play");
     expect(mail.text.startsWith("Halo Rina,\n\nAda beberapa kabar dari JoyoRogo dan JoyoFit:\n\n1. Hasil scan salah? Tinggal bilang.\n")).toBe(true);
     expect(mail.text).toContain("- JoyoRogo iPhone (App Store): https://apps.apple.com/id/app/id6823222101?ct=email-2026-10-broadcast\n- JoyoRogo Android (Google Play): https://play.google.com/store/apps/details?id=com.joyodigitama.joyorogo&referrer=utm_source%3Demail%26utm_medium%3Dbroadcast%26utm_campaign%3D2026-10-broadcast\n- JoyoFit iPhone (beta TestFlight, untuk jam Huawei): https://testflight.apple.com/join/GXzrQ8GJ\n");
@@ -235,6 +235,40 @@ describe("sendBroadcast", () => {
     const rows = await logRows("broadcast:test-campaign");
     expect(rows.map((r) => r.ref)).toEqual(["u00", "u01", "u02"]);
     expect(rows.every((r) => r.ref === r.user_id)).toBe(true);
+  });
+
+  test("a Pro-only campaign mails comps, running paid periods and Keluarga members, not free or lapsed users", async () => {
+    await seedUsers(6);
+    const now = Date.now();
+    await client.execute(`UPDATE "user" SET tier = 'founder' WHERE id = 'u00'`);
+    await client.execute(`UPDATE "user" SET founder_until = ${now + 86_400_000} WHERE id = 'u01'`);
+    await client.execute(`UPDATE "user" SET founder_until = ${now - 86_400_000} WHERE id = 'u02'`);
+    await client.execute(`INSERT INTO household (id, owner_id, paid_until) VALUES ('h1', 'u05', ${now + 86_400_000})`);
+    await client.execute(`INSERT INTO household_member (household_id, user_id, role) VALUES ('h1', 'u05', 'owner'), ('h1', 'u04', 'member')`);
+    const { deps } = makeDeps();
+    const campaign = { ...CAMPAIGN, id: "pro-campaign", audience: "pro" as const };
+    expect(await broadcastStatus(deps, campaign.id, "pro")).toMatchObject({ audience: "pro", eligible: 4, remaining: 4 });
+    expect((await broadcastStatus(deps, campaign.id)).eligible).toBe(6);
+    await expect(sendBroadcast(deps, campaign, 6)).rejects.toBeInstanceOf(RecipientCountChanged);
+    const { status } = await sendBroadcast(deps, campaign, 4, 2);
+    // Once started the frozen audience wins, whatever the console asks for.
+    expect((await broadcastStatus(deps, campaign.id, "all")).audience).toBe("pro");
+    expect(status).toMatchObject({ audience: "pro", sent: 2, remaining: 2 });
+    await runBroadcastTick(deps);
+    expect(outbox.map((m) => m.to).sort()).toEqual(["u00@test.id", "u01@test.id", "u04@test.id", "u05@test.id"]);
+    await client.execute(`DELETE FROM household_member`);
+    await client.execute(`DELETE FROM household`);
+  });
+
+  test("the JoyoArto announcement goes to Pro only, links JoyoArto with the email UTM tags, and is signed", () => {
+    expect(DEFAULT_CAMPAIGN).toBe(JOYOARTO_CAMPAIGN);
+    expect(JOYOARTO_CAMPAIGN.audience).toBe("pro");
+    const mail = renderBroadcast({ campaign: JOYOARTO_CAMPAIGN, name: "Rina Putri", unsubscribeUrl: `${BASE}/unsubscribe?t=abc` });
+    expect(mail.text.startsWith("Halo Rina,\n\n")).toBe(true);
+    expect(mail.text).toContain("https://arto.joyorogo.com/?utm_source=email&utm_medium=broadcast&utm_campaign=2026-12-joyoarto");
+    expect(mail.text).toContain("Salam,\nDzulfikar, JoyoRogo\n\nTidak mau terima email seperti ini lagi?");
+    expect(mail.text).not.toMatch(/\{|\*\*|\u2014/);
+    expect(mail.html).not.toMatch(/<img|<script/);
   });
 
   test("an explicit recipient list mails only those users, fills {tanggal} with their WIB date, and the cron keeps the list", async () => {
@@ -478,8 +512,11 @@ describe("broadcast routes", () => {
     expect(outbox[0]!.subject).toBe(DEFAULT_CAMPAIGN.subject);
     expect(await logRows(`broadcast_test:${DEFAULT_CAMPAIGN.id}`)).toHaveLength(1);
 
+    // The default campaign is Pro-only and nobody here is Pro; ?audience=all counts everyone.
     const status = await app.request("/ai/broadcast/status", { headers: { "X-Broadcast-Key": "k" } });
-    expect(await status.json()).toMatchObject({ state: "idle", eligible: 3, remaining: 3, sent: 0 });
+    expect(await status.json()).toMatchObject({ state: "idle", audience: "pro", eligible: 0, remaining: 0, sent: 0 });
+    const all = await app.request("/ai/broadcast/status?audience=all", { headers: { "X-Broadcast-Key": "k" } });
+    expect(await all.json()).toMatchObject({ state: "idle", audience: "all", eligible: 3, remaining: 3, sent: 0 });
   });
 
   test("console: preview renders, test mails the signed-in admin, send checks the confirmed count", async () => {

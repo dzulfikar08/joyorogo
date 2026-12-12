@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Input } from "@joyorogo/ui/components/input";
 
 import { api, errorMessage, fmtDateTime, fmtNum, get } from "../api";
-import type { BroadcastConfig, BroadcastSendResult, BroadcastStatus } from "../api";
+import type { BroadcastAudience, BroadcastConfig, BroadcastSendResult, BroadcastStatus } from "../api";
 import { Badge, Button, ConfirmAction, QueryBoundary, SectionCard, StatCard } from "../ui";
 
 const STATE_LABEL = { idle: "Belum dikirim", sending: "Sedang dikirim", done: "Selesai" } as const;
@@ -15,21 +15,27 @@ const STATE_TONE = { idle: "muted", sending: "amber", done: "green" } as const;
 const fieldClass =
   "w-full rounded-xl border border-transparent bg-muted px-4 py-3 text-base text-foreground transition-[border-color,box-shadow,background-color] outline-none placeholder:text-muted-foreground/80 focus-visible:border-ring/60 focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60";
 
-const statusKey = (id: string) => ["broadcast-status", id] as const;
+const statusKey = (id: string, audience: BroadcastAudience) => ["broadcast-status", id, audience] as const;
+
+const AUDIENCE_LABEL = { all: "Semua pengguna", pro: "Joyo Pro saja" } as const;
+/** Who "Akan dikirimi" counts, for the confirm dialog. */
+const AUDIENCE_WHO = { all: "pengguna dengan email terverifikasi", pro: "anggota Joyo Pro dengan email terverifikasi" } as const;
 
 function Composer({ config }: { config: BroadcastConfig }) {
   const queryClient = useQueryClient();
   const [id, setId] = useState(config.campaign.id);
   const [subject, setSubject] = useState(config.campaign.subject);
   const [body, setBody] = useState(config.campaign.body);
+  const [audience, setAudience] = useState<BroadcastAudience>(config.campaign.audience ?? "all");
   const [preview, setPreview] = useState<{ html: string; text: string } | null>(null);
   const [previewView, setPreviewView] = useState<"html" | "text">("html");
   const [sending, setSending] = useState(false);
 
   const idValid = /^[a-z0-9][a-z0-9-]{2,39}$/.test(id);
   const status = useQuery({
-    queryKey: statusKey(id),
-    queryFn: () => get<BroadcastStatus>(`/api/admin/broadcast/status?id=${encodeURIComponent(id)}`),
+    queryKey: statusKey(id, audience),
+    queryFn: () =>
+      get<BroadcastStatus>(`/api/admin/broadcast/status?id=${encodeURIComponent(id)}&audience=${audience}`),
     enabled: idValid,
     refetchInterval: (query) => (query.state.data?.state === "sending" ? 5_000 : 60_000),
   });
@@ -40,6 +46,7 @@ function Composer({ config }: { config: BroadcastConfig }) {
     if (frozen && current?.campaign) {
       setSubject(current.campaign.subject);
       setBody(current.campaign.body);
+      setAudience(current.campaign.audience ?? "all");
     }
   }, [frozen, current?.campaign]);
 
@@ -64,9 +71,9 @@ function Composer({ config }: { config: BroadcastConfig }) {
       for (;;) {
         const result = await api<BroadcastSendResult>("/api/admin/broadcast/send", {
           method: "POST",
-          json: { id, ...payload, expected: target },
+          json: { id, ...payload, audience, expected: target },
         });
-        queryClient.setQueryData(statusKey(id), result.status);
+        queryClient.setQueryData(statusKey(id, audience), result.status);
         target = 0;
         if (result.status.remaining === 0) {
           toast.success(`Selesai: ${fmtNum(result.status.sent)} email terkirim`);
@@ -80,7 +87,7 @@ function Composer({ config }: { config: BroadcastConfig }) {
       }
     } catch (error) {
       toast.error(errorMessage(error));
-      void queryClient.invalidateQueries({ queryKey: statusKey(id) });
+      void queryClient.invalidateQueries({ queryKey: statusKey(id, audience) });
     } finally {
       setSending(false);
     }
@@ -97,7 +104,10 @@ function Composer({ config }: { config: BroadcastConfig }) {
         action={current && <Badge tone={STATE_TONE[current.state]}>{STATE_LABEL[current.state]}</Badge>}
       >
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatCard label="Email terverifikasi" value={current ? fmtNum(current.eligible) : "…"} />
+          <StatCard
+            label={audience === "pro" ? "Joyo Pro, email terverifikasi" : "Email terverifikasi"}
+            value={current ? fmtNum(current.eligible) : "…"}
+          />
           <StatCard label="Berhenti berlangganan" value={current ? fmtNum(current.optedOut) : "…"} />
           <StatCard label="Sudah dikirimi" value={current ? fmtNum(current.sent) : "…"} />
           <StatCard
@@ -134,6 +144,26 @@ function Composer({ config }: { config: BroadcastConfig }) {
               Huruf kecil, angka, tanda minus; 3 sampai 40 karakter.
             </span>
           </label>
+          <div className="flex flex-col gap-1.5 text-sm font-medium">
+            <span id="campaign-audience-label">Penerima</span>
+            <div className="flex gap-1" role="group" aria-labelledby="campaign-audience-label">
+              {(["all", "pro"] as const).map((value) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={audience === value ? "default" : "outline"}
+                  aria-pressed={audience === value}
+                  disabled={frozen || sending}
+                  onClick={() => setAudience(value)}
+                >
+                  {AUDIENCE_LABEL[value]}
+                </Button>
+              ))}
+            </div>
+            <span className="text-xs font-normal text-muted-foreground">
+              Joyo Pro = masa Pro masih berjalan (sendiri atau lewat Joyo Keluarga) atau Pro seumur hidup.
+            </span>
+          </div>
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Subjek
             <Input value={subject} onChange={(event) => setSubject(event.target.value)} disabled={frozen || sending} maxLength={200} />
@@ -174,7 +204,13 @@ function Composer({ config }: { config: BroadcastConfig }) {
               trigger={
                 <>
                   <Send className="size-4" />
-                  {sending ? "Mengirim…" : current?.state === "sending" ? "Lanjutkan kirim" : "Kirim ke semua"}
+                  {sending
+                    ? "Mengirim…"
+                    : current?.state === "sending"
+                      ? "Lanjutkan kirim"
+                      : audience === "pro"
+                        ? "Kirim ke Joyo Pro"
+                        : "Kirim ke semua"}
                 </>
               }
               triggerVariant="default"
@@ -183,7 +219,7 @@ function Composer({ config }: { config: BroadcastConfig }) {
               title={`Kirim ke ${fmtNum(remaining)} pengguna?`}
               description={
                 <>
-                  Email &ldquo;{subject}&rdquo; dikirim dari {sender} ke {fmtNum(remaining)} pengguna dengan email terverifikasi, tanpa yang
+                  Email &ldquo;{subject}&rdquo; dikirim dari {sender} ke {fmtNum(remaining)} {AUDIENCE_WHO[audience]}, tanpa yang
                   sudah berhenti berlangganan atau sudah menerimanya. Tidak bisa ditarik kembali.
                 </>
               }
