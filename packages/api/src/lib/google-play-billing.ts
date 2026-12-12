@@ -13,6 +13,7 @@ import {
   googleFounderGrant,
   googlePlanFor,
   googleProductKind,
+  googleStoreSource,
 } from "./google-play";
 import type {
   GoogleNotification,
@@ -77,6 +78,8 @@ async function creditOrder(
     sub: GoogleSubscription;
     plan: FounderPlan;
     product: PaidProduct;
+    /** Play app the order was bought in; names the selling app on the ledger row. */
+    packageName: string;
   },
 ): Promise<CreditResult> {
   const { db } = deps;
@@ -121,6 +124,7 @@ async function creditOrder(
           months,
           isTest: input.sub.test ? 1 : 0,
           product: ledgerProduct(input.product),
+          source: googleStoreSource(input.packageName),
         })
         .onConflictDoNothing(),
       db
@@ -196,6 +200,7 @@ async function applySubscription(
     sub,
     plan,
     product: googleProductKind(link.packageName, sub.productId),
+    packageName: link.packageName,
   });
   if (credit.outcome === "no-user") return { ok: false, error: "no-user" };
   if (credit.outcome === "busy") return { ok: false, error: "busy" };

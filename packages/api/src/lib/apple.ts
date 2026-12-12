@@ -45,6 +45,17 @@ export function appleProduct(productId: string): { bundleId: string; plan: Found
   return Object.hasOwn(APPLE_PRODUCTS, productId) ? APPLE_PRODUCTS[productId]! : null;
 }
 
+/**
+ * The app that sold a product, as the ledger's `payment.source`: "joyofit" / "joyoarto" for the sibling apps' own
+ * StoreKit products, null for JoyoRogo's (and anything unknown), like every JoyoRogo order.
+ */
+export function appleStoreSource(productId: string): "joyofit" | "joyoarto" | null {
+  const bundleId = appleProduct(productId)?.bundleId;
+  if (bundleId === JOYOFIT_APPLE_BUNDLE_ID) return "joyofit";
+  if (bundleId === JOYOARTO_APPLE_BUNDLE_ID) return "joyoarto";
+  return null;
+}
+
 /** The app's display name ("JoyoRogo", "JoyoFit") for mail copy; null = unknown bundle. */
 export function appleAppName(bundleId: string): string | null {
   return Object.hasOwn(APPLE_APP_NAMES, bundleId) ? APPLE_APP_NAMES[bundleId]! : null;

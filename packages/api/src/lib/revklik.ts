@@ -14,6 +14,13 @@ import { minorDigits } from "./fx";
 
 export const REVKLIK_DEFAULT_API_URL = "https://app.revklik.com";
 export const REVKLIK_PRODUCT = "joyorogo";
+/** `payment.source` values that are their own RevKlik product: the sibling app the sale came from. */
+const SOURCE_PRODUCTS = new Set(["joyofit", "joyoarto"]);
+
+/** RevKlik product of a ledger row: the app the sale came from (JoyoFit, JoyoArto), else JoyoRogo. */
+export function ledgerRevklikProduct(source: string | null | undefined): string {
+  return source && SOURCE_PRODUCTS.has(source) ? source : REVKLIK_PRODUCT;
+}
 export const MAX_ATTEMPTS = 6;
 const FLUSH_BATCH = 40;
 const FLUSH_PARALLEL = 5;
@@ -69,6 +76,8 @@ type LedgerRow = {
   revklikSessionId: string | null;
   /** "keluarga" = a Joyo Keluarga order; null/absent = Pro. */
   product?: "keluarga" | null;
+  /** The app the sale came from when not JoyoRogo ("joyofit", "joyoarto"); null/absent = JoyoRogo. */
+  source?: string | null;
 };
 
 export type RevklikEventBody = {
@@ -143,7 +152,7 @@ export function buildLedgerEvent(
     external_id: refund ? `${row.orderId}:refund` : row.orderId,
     source: rail,
     rail,
-    product: REVKLIK_PRODUCT,
+    product: ledgerRevklikProduct(row.source),
     props,
     occurred_at: (refund ? (options.refundedAt ?? row.paidAt) : row.paidAt).toISOString(),
     ...(!refund && row.revklikVisitorId ? { visitor_id: row.revklikVisitorId } : {}),
@@ -166,6 +175,7 @@ const ledgerColumns = {
   revklikVisitorId: payment.revklikVisitorId,
   revklikSessionId: payment.revklikSessionId,
   product: payment.product,
+  source: payment.source,
 };
 
 const realMoneyRow = or(isNull(payment.isTest), ne(payment.isTest, 1));

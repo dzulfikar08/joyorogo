@@ -16,7 +16,11 @@ Forwarding is off, and every call a no-op, until the token and the site id are b
 
 ## What is sent
 
-`POST {REVKLIK_API_URL}/api/v1/events/server`, one event per ledger fact, `product: "joyorogo"`:
+`POST {REVKLIK_API_URL}/api/v1/events/server`, one event per ledger fact. `product` is the app the sale came from:
+`joyofit` or `joyoarto` when `payment.source` says so, else `joyorogo`. The App Store and Play credit paths set `source` from the
+product's bundle id or the Play package (JoyoFit's and JoyoArto's own subscriptions), a web checkout started from JoyoArto sets
+`joyoarto`, and migration `0077` filled it in for the store orders bought before that. RevKlik keeps the first delivery of an
+`external_id`, so a sale already delivered keeps the product it was sent with.
 
 - **Sale** (`name` `purchase` for a buyer's first real payment, `renewal` after): sent when an order flips to `paid` (DOKU/Pakasir
   `activateOrder`, Apple redeem + notifications, Google Play verify + RTDN, Polar `order.paid`). `external_id` = `payment.order_id`,
