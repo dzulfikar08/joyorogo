@@ -608,7 +608,7 @@
       "title": "Hapus akun",
       "subtitle": "Permanen: akun dan semua datamu hilang",
       "confirmTitle": "Hapus akun?",
-      "confirmMessage": "Akunmu dan semua datamu (profil, catatan, foto, postingan, grup) dihapus permanen dan tidak bisa dikembalikan. Kamu harus daftar lagi kalau mau pakai JoyoRogo.",
+      "confirmMessage": "Akunmu dan semua datamu (profil, catatan, foto, postingan, grup) dihapus permanen dan tidak bisa dikembalikan. Kamu harus daftar lagi kalau mau pakai JoyoRogo. Langganan App Store atau Google Play tidak ikut berhenti, jadi batalkan sendiri di toko. Kalau kamu pembayar Joyo Keluarga, anggotamu juga kehilangan Pro.",
       "failedTitle": "Gagal menghapus akun",
       "noAppleCode": "Apple tidak mengirim kode otorisasi. Coba lagi."
     }

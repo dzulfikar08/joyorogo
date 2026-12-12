@@ -621,7 +621,7 @@
       "title": "Delete account",
       "subtitle": "Permanent: your account and all your data are gone",
       "confirmTitle": "Delete account?",
-      "confirmMessage": "Your account and all your data (profile, logs, photos, posts, groups) are permanently deleted and can't be restored. You'll need to sign up again to use JoyoRogo.",
+      "confirmMessage": "Your account and all your data (profile, logs, photos, posts, groups) are permanently deleted and can't be restored. You'll need to sign up again to use JoyoRogo. An App Store or Google Play subscription doesn't stop with it, so cancel it in the store yourself. If you pay for Joyo Keluarga, your members lose Pro too.",
       "failedTitle": "Couldn't delete account",
       "noAppleCode": "Apple didn't send an authorization code. Try again."
     }
