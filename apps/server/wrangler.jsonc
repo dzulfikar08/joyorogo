@@ -150,7 +150,8 @@
     // Joyo Keluarga card products (USD only, 2x Pro). Sold only while KELUARGA_ENABLED is on.
     "POLAR_PRODUCT_KELUARGA_MONTHLY_ID": "e1460148-448c-4e8d-8f4f-f268629e4446",
     "POLAR_PRODUCT_KELUARGA_YEARLY_ID": "7f9a77b5-bd98-4c51-8aa9-c82aa90456aa",
-    "APPLE_BUNDLE_IDS": "com.joyodigitama.joyorogo,com.joyodigitama.joyofit",
+    // The last one is JoyoFit's development build: sign-in only, it has no products (packages/api/src/lib/apple.ts).
+    "APPLE_BUNDLE_IDS": "com.joyodigitama.joyorogo,com.joyodigitama.joyofit,com.joyodigitama.joyofit.dev",
     "APPLE_SANDBOX_EMAILS": "",
     "TESTFLIGHT_PURCHASE_EMAIL": "off",
     "LIFECYCLE_EMAIL": "on",
