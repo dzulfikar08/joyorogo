@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- TKPI 2019, kkal per 100 g x contoh berat: Semangka ER105 28 x 200 g = 56; Melon ER067 37 x 150 g = 55,5; Pepaya ER073 46 x 150 g = 69;
+     Jambu biji ER031 49 x 150 g = 73,5; Apel ER004 58 x 150 g = 87; Pisang ambon ER074 108 x 100 g = 108. Bars scaled to 108.
+     Tambahan: gula putih MP007 394 x 15 g = 59,1; susu kental manis JP007 343 x 20 g = 68,6 (same weights as posts 28 and 52); gula aren MP005 368 x 15 g = 55,2.
+     Tip "Buah utuh daripada jus" from "Serat: murah, mengenyangkan, dan sering kurang" (tips.json). -->
+<html lang="id"><head><meta charset="utf-8"><link rel="stylesheet" href="@content/_base.css">
+<style>
+  .rowx { display:flex; align-items:center; gap:24px; padding:16px 0; border-top:2px solid var(--line); }
+  .rowx:last-child { border-bottom:2px solid var(--line); }
+  .rowx .nm { width:340px; flex:none; font-size:36px; font-weight:700; line-height:1.15; }
+  .rowx .nm small { display:block; font-size:25px; font-weight:500; color:var(--muted); margin-top:4px; }
+  .rowx .track { flex:1; height:54px; position:relative; }
+  .rowx .fill { position:absolute; left:0; top:0; bottom:0; border-radius:18px; background:var(--primary); }
+  .rowx .fill.hot { background:var(--bakar); }
+  .rowx .val { width:150px; flex:none; text-align:right; font-size:42px; font-weight:800; letter-spacing:-0.02em; }
+</style>
+</head><body>
+<section class="slide rogo" style="padding-top:84px">
+  <div class="k">Jawaban polling kemarin</div>
+  <div class="gap-s"></div>
+  <h1 class="h s" style="font-size:76px">Seporsi buah: 56 sampai 108 kkal.</h1>
+  <p class="lead" style="margin-top:16px;font-size:34px">Contoh berat per porsi, dihitung dari tabel TKPI 2019.</p>
+  <div class="gap-m"></div>
+  <div class="rows">
+    <div class="rowx"><div class="nm">Semangka<small>200 g</small></div><div class="track"><div class="fill" style="width:51.9%"></div></div><div class="val">56</div></div>
+    <div class="rowx"><div class="nm">Melon<small>150 g</small></div><div class="track"><div class="fill" style="width:51.4%"></div></div><div class="val">56</div></div>
+    <div class="rowx"><div class="nm">Pepaya<small>150 g</small></div><div class="track"><div class="fill" style="width:63.9%"></div></div><div class="val">69</div></div>
+    <div class="rowx"><div class="nm">Jambu biji<small>150 g</small></div><div class="track"><div class="fill" style="width:68.1%"></div></div><div class="val">74</div></div>
+    <div class="rowx"><div class="nm">Apel<small>150 g</small></div><div class="track"><div class="fill" style="width:80.6%"></div></div><div class="val">87</div></div>
+    <div class="rowx"><div class="nm">Pisang ambon<small>100 g</small></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="val">108</div></div>
+  </div>
+  <div class="gap-m"></div>
+  <div class="card"><p style="font-size:33px;font-weight:700;line-height:1.3">Yang nambah itu tambahannya: gula 15 g +59, susu kental manis 20 g +69, gula aren 15 g +55.</p></div>
+  <div class="grow"></div>
+  <p class="note" style="font-size:26px;margin-top:24px">Berat porsi adalah contoh. Dibulatkan. Sumber: TKPI 2019 (Kemenkes).</p>
+  <footer class="foot"><span class="brand"><img src="@joyorogo/apps/web/public/brand/logo-mark.svg" alt="">JoyoRogo</span><span class="pg"></span></footer>
+</section>
+</body></html>

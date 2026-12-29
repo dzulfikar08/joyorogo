@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- TKPI 2019 per 100 g (kkal / protein / lemak / karbo): Pempek kapal selam GP079 152 / 4,5 / 2,3 / 28,2; Pempek adaan GP077 162 / 4,9 / 3,0 / 27,8;
+     Pempek tenggiri GP083 173 / 7,2 / 1,2 / 33,4; Pempek kelesan GP080 211 / 12,3 / 6,1 / 26,6; Pempek kulit GP081 243 / 5,2 / 7,3 / 39,1.
+     Nasi AP001 180 / 3,0 / 0,3 / 39,8. TKPI has no cuko entry. Bars scaled to 243. -->
+<html lang="id"><head><meta charset="utf-8"><link rel="stylesheet" href="@content/_base.css">
+<style>
+  .rowx { display:flex; align-items:center; gap:24px; padding:13px 0; border-top:2px solid var(--line); }
+  .rowx:last-child { border-bottom:2px solid var(--line); }
+  .rowx .nm { width:340px; flex:none; font-size:36px; font-weight:700; line-height:1.15; }
+  .rowx .nm small { display:block; font-size:25px; font-weight:500; color:var(--muted); margin-top:4px; }
+  .rowx .track { flex:1; height:54px; position:relative; }
+  .rowx .fill { position:absolute; left:0; top:0; bottom:0; border-radius:18px; background:var(--primary); }
+  .rowx .fill.hot { background:var(--bakar); }
+  .rowx .val { width:150px; flex:none; text-align:right; font-size:42px; font-weight:800; letter-spacing:-0.02em; }
+</style>
+</head><body>
+<section class="slide rogo" style="padding-top:84px">
+  <div class="k">Makan siang</div>
+  <div class="gap-s"></div>
+  <h1 class="h s" style="font-size:76px">Pempek: 152 sampai 243 kkal per 100 g.</h1>
+  <p class="lead" style="margin-top:16px;font-size:34px">Lima jenis di TKPI 2019. Cuko belum dihitung.</p>
+  <div class="gap-m"></div>
+  <div class="rows">
+    <div class="rowx"><div class="nm">Kapal selam<small>protein 4,5 g · karbo 28 g</small></div><div class="track"><div class="fill" style="width:62.6%"></div></div><div class="val">152</div></div>
+    <div class="rowx"><div class="nm">Adaan<small>protein 4,9 g · karbo 28 g</small></div><div class="track"><div class="fill" style="width:66.7%"></div></div><div class="val">162</div></div>
+    <div class="rowx"><div class="nm">Tenggiri<small>protein 7,2 g · karbo 33 g</small></div><div class="track"><div class="fill" style="width:71.2%"></div></div><div class="val">173</div></div>
+    <div class="rowx"><div class="nm">Kelesan<small>protein 12,3 g · karbo 27 g</small></div><div class="track"><div class="fill hot" style="width:86.8%"></div></div><div class="val">211</div></div>
+    <div class="rowx"><div class="nm">Kulit<small>protein 5,2 g · karbo 39 g</small></div><div class="track"><div class="fill hot" style="width:100%"></div></div><div class="val">243</div></div>
+  </div>
+  <div class="gap-m"></div>
+  <div class="card"><p style="font-size:34px;font-weight:700;line-height:1.3">Pembanding: nasi putih 100&nbsp;g = 180 kkal, karbo 40&nbsp;g. Karbo pempek mirip nasi, proteinnya kecil: hitung sebagai karbo, bukan lauk.</p></div>
+  <div class="grow"></div>
+  <p class="note" style="font-size:26px;margin-top:24px">Dibulatkan. TKPI tidak punya angka cuko. Sumber: TKPI 2019.</p>
+  <footer class="foot"><span class="brand"><img src="@joyorogo/apps/web/public/brand/logo-mark.svg" alt="">JoyoRogo</span><span class="pg"></span></footer>
+</section>
+</body></html>
