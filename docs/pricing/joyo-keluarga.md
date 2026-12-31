@@ -410,6 +410,9 @@ Decided 2026-11-18: yearly Rp399.000 on both stores while the web stays at Rp398
 
 **App Review question, sent 2026-11-24** (Apple Developer Contact > App Review > Other App Review questions, case ID **103023124165**, from dzulfikar.at@gmail.com): described Keluarga (one buyer's In-App Purchase, up to 4 invited members on their own JoyoRogo accounts, single-use 7-day links, same Pro features only, private data, remove/leave, access ends with the subscription, members cannot buy Keluarga while in a household) and asked whether one account's In-App Purchase may unlock Pro on up to 4 other users' accounts this way, on iOS too. `KELUARGA_ENABLED` and `KELUARGA_IOS_ENABLED` stay off until the answer.
 
+**Answered 2026-12-09:** Apple gives no preapproval; feedback comes during review. So iOS turns on in 1.1.5
+(`KELUARGA_IOS_ENABLED = true`), submitted together with both Keluarga products.
+
 
 | Where | What |
 | --- | --- |
