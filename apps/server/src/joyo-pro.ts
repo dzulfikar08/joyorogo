@@ -6,6 +6,10 @@ import { householdUntil } from "@joyorogo/api/lib/household";
 import { JOYOARTO_APPLE_BUNDLE_ID } from "@joyorogo/auth/apple-audience";
 import { APPLE_ROOT_CA_G3_SHA256, appleAccountToken, verifyAppleTransactionJws } from "@joyorogo/api/lib/apple";
 import { redeemAppleTransaction } from "@joyorogo/api/lib/apple-billing";
+import { JOYOARTO_GOOGLE_PLAY_PACKAGE, createGooglePlayClient, googlePlayConfig } from "@joyorogo/api/lib/google-play";
+import type { GooglePlayEnv } from "@joyorogo/api/lib/google-play";
+import { googleLedgerId, verifyGooglePurchase } from "@joyorogo/api/lib/google-play-billing";
+import type { GoogleVerifyResult } from "@joyorogo/api/lib/google-play-billing";
 import { findJoyoUser, findOrCreateJoyoUser, joyoProStatus } from "@joyorogo/api/lib/joyo-pro";
 import type { LedgerHook } from "@joyorogo/api/lib/revklik";
 import type { RateLimitBinding } from "@joyorogo/api/lib/group-preview";
@@ -19,9 +23,10 @@ import { sameSecret } from "./strava";
 
 export const JOYO_PRO_STATUS_PATH = "/api/internal/joyo-pro/status";
 export const JOYO_PRO_APPLE_PATH = "/api/internal/joyo-pro/apple";
+export const JOYO_PRO_GOOGLE_PATH = "/api/internal/joyo-pro/google";
 export const INTERNAL_KEY_HEADER = "x-joyo-internal-key";
 
-export type JoyoProEnv = PaywallEnv & {
+export type JoyoProEnv = PaywallEnv & GooglePlayEnv & {
   /** Shared secret of the sibling apps (JoyoArto) that ask for Joyo Pro status. Unset = the route does not exist. */
   JOYO_INTERNAL_KEY?: string;
   /** Budget of authenticated status calls (wrangler `ratelimits`); unset = no limit (self-host, tests). */
@@ -34,6 +39,8 @@ type Deps = {
   env: JoyoProEnv;
   getDb: () => Database;
   onLedger?: LedgerHook;
+  /** Sends the receipt of a charged Play order (index.ts: sendOrderEmails), after the answer. */
+  onGoogleOrder?: (order: { orderId: string; userId: string }) => Promise<void>;
   /** Tests only: the pinned root of the App Store JWS chain (default Apple Root CA - G3). */
   appleRootSha256?: string;
 };
@@ -48,6 +55,16 @@ const appleBody = body.extend({
   name: z.string().max(200).nullish(),
   /** StoreKit 2 `jwsRepresentation`; absent = only the appAccountToken is wanted. */
   signedTransaction: z.string().max(20_000).nullish(),
+});
+
+const googleBody = body.extend({
+  /** Display name for an account created here. */
+  name: z.string().max(200).nullish(),
+  /** Play purchase token; absent = only the obfuscated account id is wanted. */
+  purchaseToken: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{10,2048}$/)
+    .nullish(),
 });
 
 /**
@@ -73,6 +90,12 @@ export function registerJoyoProRoutes(app: Hono, deps: Deps) {
       if (!success) return c.json({ error: "rate_limited" }, 429, { "Retry-After": "60" });
     }
     return null;
+  }
+
+  /** The person's Joyo Pro status re-read after a purchase was credited. */
+  async function freshStatus(db: Database, userId: string) {
+    const [fresh] = await db.select({ id: user.id, tier: user.tier, founderUntil: user.founderUntil, householdUntil }).from(user).where(eq(user.id, userId)).limit(1);
+    return joyoProStatus(db, paywallConfig(env), fresh);
   }
 
   app.post(JOYO_PRO_STATUS_PATH, async (c) => {
@@ -138,11 +161,85 @@ export function registerJoyoProRoutes(app: Hono, deps: Deps) {
       const status = result.error === "other-account" || result.error === "family-shared" ? 403 : result.error === "busy" ? 409 : 400;
       return c.json({ error: result.error }, status);
     }
-    const [fresh] = await db.select({ id: user.id, tier: user.tier, founderUntil: user.founderUntil, householdUntil }).from(user).where(eq(user.id, row.id)).limit(1);
     return c.json({
       status: result.status,
       sandbox: transaction.environment === "Sandbox" && result.status === "granted" && result.amountIdr === 0,
-      joyo: await joyoProStatus(db, config, fresh),
+      joyo: await freshStatus(db, row.id),
     });
+  });
+
+  /**
+   * JoyoArto's Google Play purchases (subscription `pro` of JoyoArto's own Play app). Same shape as the App Store route:
+   * without `purchaseToken`, the id JoyoArto passes to Play as obfuscatedAccountId for this person; with it, the token is
+   * checked with Play under JoyoArto's package only, linked, credited and acknowledged exactly like `/api/billing/google`,
+   * and the person's Joyo Pro status comes back. Renewals and refunds arrive at `/api/billing/google/rtdn`.
+   */
+  const play = paywallEnabled(paywallConfig(env)) ? googlePlayConfig(env) : null;
+  const playClient = play?.packageNames.includes(JOYOARTO_GOOGLE_PLAY_PACKAGE)
+    ? createGooglePlayClient({ ...play, packageName: JOYOARTO_GOOGLE_PLAY_PACKAGE })
+    : null;
+
+  app.post(JOYO_PRO_GOOGLE_PATH, async (c) => {
+    const refused = await refuse(c);
+    if (refused) return refused;
+    const parsed = googleBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "invalid_body" }, 400);
+    c.header("Cache-Control", "no-store");
+    if (!play || !playClient) return c.json({ error: "not_found" }, 404);
+    const config = paywallConfig(env);
+    const db = deps.getDb();
+    const { purchaseToken, ...who } = parsed.data;
+
+    // A token Play does not know must not create an account.
+    if (purchaseToken) {
+      try {
+        if (!(await playClient.getSubscription(purchaseToken))) return c.json({ error: "receipt_invalid" }, 400);
+      } catch (error) {
+        console.error("joyoarto google purchase check failed:", error);
+        return c.json({ error: "unreachable" }, 502);
+      }
+    }
+    const row = await findOrCreateJoyoUser(db, who);
+    if (!row) return c.json({ error: "no_user" }, 404);
+    if (!purchaseToken) return c.json({ accountId: row.id });
+
+    let result: GoogleVerifyResult;
+    try {
+      result = await verifyGooglePurchase(
+        {
+          db,
+          clientFor: (packageName) => (packageName === JOYOARTO_GOOGLE_PLAY_PACKAGE ? playClient : null),
+          config: play,
+          onLedger: deps.onLedger,
+          fallbackPriceIdr: { monthly: config.founderPriceIdr, yearly: config.founderYearlyPriceIdr },
+        },
+        { purchaseToken, userId: row.id, packageName: JOYOARTO_GOOGLE_PLAY_PACKAGE },
+      );
+    } catch (error) {
+      console.error("joyoarto google verify failed:", error);
+      return c.json({ error: "unreachable" }, 502);
+    }
+    if (!result.ok) {
+      switch (result.error) {
+        case "other-account":
+          return c.json({ error: "other-account" }, 403);
+        case "busy":
+          return c.json({ error: "busy" }, 409);
+        case "no-user":
+          return c.json({ error: "no_user" }, 404);
+        case "wrong-product":
+          return c.json({ error: "wrong-product" }, 400);
+        default:
+          return c.json({ error: "receipt_invalid" }, 400);
+      }
+    }
+    if (result.status === "granted" && result.amountIdr > 0 && deps.onGoogleOrder) {
+      c.executionCtx.waitUntil(
+        deps
+          .onGoogleOrder({ orderId: googleLedgerId(result.orderId), userId: row.id })
+          .catch((error: unknown) => console.error("joyoarto order email failed:", error)),
+      );
+    }
+    return c.json({ status: result.status, joyo: await freshStatus(db, row.id) });
   });
 }

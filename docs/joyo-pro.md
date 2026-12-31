@@ -62,7 +62,7 @@ Code: `apps/server/src/joyo-pro.ts` (route), `packages/api/src/lib/joyo-pro.ts` 
 ## Buying from JoyoArto
 
 JoyoArto's Upgrade opens `https://app.joyorogo.com/pro?from=joyoarto`.
-That is the web and Android. **On iOS JoyoArto sells Joyo Pro with In-App Purchase** (App Review 3.1.1 refused showing
+That is the web and the sideloaded APK. **The Google Play build sells Joyo Pro with Play Billing** (below). **On iOS JoyoArto sells Joyo Pro with In-App Purchase** (App Review 3.1.1 refused showing
 Joyo Pro bought elsewhere without it): its own auto-renewable products `com.joyodigitama.joyoarto.pro.monthly` and
 `.yearly` in JoyoArto's App Store Connect app (6830908097), same prices as JoyoRogo's and JoyoFit's.
 
@@ -87,6 +87,15 @@ x-joyo-internal-key: <JOYO_INTERNAL_KEY>
 - Renewals and refunds: set JoyoArto's App Store Server Notifications URL (Production and Sandbox) to
   `https://api.joyorogo.com/api/billing/apple/notifications`; that route accepts JoyoArto's bundle. JoyoArto is not
   in `APPLE_BUNDLE_IDS` (that list is also the Sign in with Apple audience).
+
+**Google Play:** JoyoArto's Play app (`com.joyodigitama.joyoarto`) has its own subscription `pro` with base plans
+`monthly` and `yearly`, same prices as JoyoRogo's. `POST /api/internal/joyo-pro/google` works like the App Store route:
+without `purchaseToken` it answers `{ "accountId" }` (pass to Play as obfuscatedAccountId); with it, the token is
+checked under JoyoArto's package only, credited (ledger `google:<order>`, source `joyoarto`) and acknowledged, and the
+answer is `{ status: "granted" | "already" | "pending" | "inactive", joyo }`. Errors: `400 receipt_invalid |
+wrong-product`, `403 other-account`, `409 busy`, `404 no_user`, `502 unreachable` (retry). Renewals and refunds come
+through `/api/billing/google/rtdn`: JoyoArto's Play app must send its notifications to the same topic.
+Tests: `apps/server/src/joyo-pro-google.test.ts`.
 
 Code: `apps/server/src/joyo-pro.ts`, `findOrCreateJoyoUser` in `packages/api/src/lib/joyo-pro.ts`, tests in
 `apps/server/src/joyo-pro-apple.test.ts`.
