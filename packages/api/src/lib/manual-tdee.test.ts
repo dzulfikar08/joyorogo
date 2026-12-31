@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { DEFAULT_CALIBRATION_PREFS } from "./calibration-store";
-import { bmrMifflin, computeTargets, shiftDate } from "./engine";
+import { bmrMifflin, computeTargets, jakartaToday, shiftDate } from "./engine";
 import type { DayKcal, WeighIn } from "./engine";
 import { MANUAL_TDEE_MAX_KCAL, MANUAL_TDEE_MIN_KCAL, manualTdeeWarning } from "./manual-tdee";
 import { NO_MATERNAL, maternalToRow } from "./maternal";
@@ -13,10 +13,13 @@ import { manualTdeeKcalSchema } from "./schemas";
 const MON = "2026-10-19";
 const WED = "2026-10-21";
 
+// 36 this year: a fixed birth year would change every expected kcal each 1 January
+const BORN = Number(jakartaToday().slice(0, 4)) - 36;
+
 const row = (over: Partial<ProfileRow> = {}): ProfileRow =>
   ({
     userId: "u1",
-    birthYear: 1990,
+    birthYear: BORN,
     gender: "male",
     heightCm: 175,
     startWeightKg: 90,
@@ -48,7 +51,7 @@ const history = (kcal: number | ((day: string) => number), over: Partial<Paramet
 });
 const none = { intake: [] as DayKcal[], weighIns: [] as WeighIn[] };
 
-const BMR = bmrMifflin(90, 175, 2026 - 1990, "male");
+const BMR = bmrMifflin(90, 175, 36, "male");
 const FORMULA_TDEE = Math.round(BMR * 1.375);
 
 describe("the typed TDEE is the base of the plan", () => {

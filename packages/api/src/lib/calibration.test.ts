@@ -9,7 +9,7 @@ import {
 } from "./calibration";
 import { DEFAULT_CALIBRATION_PREFS, readCalibrationPrefs } from "./calibration-store";
 import type { CalibrationPrefs } from "./calibration-store";
-import { bmrMifflin, movementInFactorKcal, needsBreakdown, shiftDate } from "./engine";
+import { bmrMifflin, jakartaToday, movementInFactorKcal, needsBreakdown, shiftDate } from "./engine";
 import type { DayKcal, WeighIn } from "./engine";
 import { NO_MATERNAL, maternalToRow } from "./maternal";
 import { buildPlan } from "./plan";
@@ -21,10 +21,13 @@ const WED = "2026-10-21";
 const SUN = "2026-10-25";
 const NEXT_MON = "2026-10-26";
 
+// 36 this year: a fixed birth year would change every expected kcal each 1 January
+const BORN = Number(jakartaToday().slice(0, 4)) - 36;
+
 const row = (over: Partial<ProfileRow> = {}): ProfileRow =>
   ({
     userId: "u1",
-    birthYear: 1990,
+    birthYear: BORN,
     gender: "male",
     heightCm: 175,
     startWeightKg: 90,
@@ -54,7 +57,7 @@ const history = (date: string, kcal: number | ((day: string) => number), over: P
   ...over,
 });
 
-const BMR = bmrMifflin(90, 175, 2026 - 1990, "male");
+const BMR = bmrMifflin(90, 175, 36, "male");
 const FORMULA_TDEE = Math.round(BMR * 1.375);
 
 describe("the formula until the data is good", () => {

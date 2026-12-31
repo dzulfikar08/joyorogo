@@ -14,6 +14,8 @@ import { DEFAULT_DAY_ZONE } from "@joyorogo/i18n";
 const { client, db } = await d1TestDb();
 
 const today = jakartaToday();
+// 36 this year: a fixed birth year would change every expected kcal each 1 January
+const BORN = Number(today.slice(0, 4)) - 36;
 const old = ENERGY_NOTICE_BEFORE_MS - 86_400_000;
 const fresh = ENERGY_NOTICE_BEFORE_MS + 86_400_000;
 
@@ -34,9 +36,9 @@ await client.executeMultiple(`
     ('old1', 'old1', 'old1@test.id', 'free', ${old}),
     ('none', 'none', 'none@test.id', 'free', ${old});
   INSERT INTO profile (user_id, birth_year, gender, height_cm, start_weight_kg, target_weight_kg, target_date, activity_level)
-    SELECT id, 1990, 'male', 170, 160, 150, '2031-01-01', 'light' FROM "user" WHERE id NOT IN ('gain', 'mom');
+    SELECT id, ${BORN}, 'male', 170, 160, 150, '2031-01-01', 'light' FROM "user" WHERE id NOT IN ('gain', 'mom');
   INSERT INTO profile (user_id, birth_year, gender, height_cm, start_weight_kg, target_weight_kg, target_date, activity_level, goal, goal_start_kg)
-    VALUES ('gain', 1990, 'male', 170, 60, 66, '2031-01-01', 'light', 'gain', 60);
+    VALUES ('gain', ${BORN}, 'male', 170, 60, 66, '2031-01-01', 'light', 'gain', 60);
   INSERT INTO profile (user_id, birth_year, gender, height_cm, start_weight_kg, target_weight_kg, target_date, activity_level, maternal_mode, pregnancy_lmp, pregnancy_date_kind, pre_pregnancy_weight_kg)
     VALUES ('mom', 1995, 'female', 160, 60, 60, '2031-01-01', 'moderate', 'pregnant', '2026-05-01', 'hpht', 60);
 `);
