@@ -19,6 +19,8 @@ import { fitnessRouter } from "./fitness";
 const { client, db } = await d1TestDb();
 
 const today = jakartaToday();
+// 36 this year: a fixed birth year would change every expected kcal each 1 January
+const BORN = Number(today.slice(0, 4)) - 36;
 const yesterday = shiftDate(today, -1);
 const threeDaysAgo = shiftDate(today, -3);
 const old = ENERGY_NOTICE_BEFORE_MS - 86_400_000;
@@ -26,7 +28,7 @@ const old = ENERGY_NOTICE_BEFORE_MS - 86_400_000;
 await client.executeMultiple(`
   INSERT INTO "user" (id, name, email, tier, created_at) VALUES ('owner', 'owner', 'owner@test.id', 'founder', ${old});
   INSERT INTO profile (user_id, birth_year, gender, height_cm, start_weight_kg, target_weight_kg, target_date, activity_level)
-    VALUES ('owner', 1990, 'male', 170, 108, 90, '2031-01-01', 'light');
+    VALUES ('owner', ${BORN}, 'male', 170, 108, 90, '2031-01-01', 'light');
 `);
 
 const as = {

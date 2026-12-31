@@ -10,6 +10,8 @@ import { profileRouter } from "./profile";
 const { client, db } = await d1TestDb();
 
 const today = jakartaToday();
+// 36 this year: a fixed birth year would change every expected kcal each 1 January
+const BORN = Number(today.slice(0, 4)) - 36;
 const lapsedDate = shiftDate(today, -10);
 
 await client.executeMultiple(`
@@ -20,10 +22,10 @@ await client.executeMultiple(`
     ('fresh', 'fresh', 'fresh@test.id', 'founder'),
     ('cal', 'cal', 'cal@test.id', 'founder');
   INSERT INTO profile (user_id, birth_year, gender, height_cm, start_weight_kg, target_weight_kg, target_date, activity_level) VALUES
-    ('cut', 1990, 'male', 170, 160, 150, '${shiftDate(today, 120)}', 'light'),
-    ('lapsed', 1990, 'male', 170, 80, 70, '${lapsedDate}', 'light'),
-    ('steps', 1990, 'male', 170, 160, 150, '${shiftDate(today, 120)}', 'light'),
-    ('cal', 1990, 'male', 170, 100, 90, '${shiftDate(today, 120)}', 'sedentary');
+    ('cut', ${BORN}, 'male', 170, 160, 150, '${shiftDate(today, 120)}', 'light'),
+    ('lapsed', ${BORN}, 'male', 170, 80, 70, '${lapsedDate}', 'light'),
+    ('steps', ${BORN}, 'male', 170, 160, 150, '${shiftDate(today, 120)}', 'light'),
+    ('cal', ${BORN}, 'male', 170, 100, 90, '${shiftDate(today, 120)}', 'sedentary');
 `);
 // 6 days of steps in the last 14 (average 11 000), one old day that must not count
 for (const [offset, steps] of [[1, 10000], [2, 12000], [3, 11000], [4, 10000], [5, 12000], [6, 11000], [30, 500]] as const) {
