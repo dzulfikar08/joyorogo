@@ -8,11 +8,11 @@ import { shareUrl } from "./share-links";
  * Joyo Keluarga on native (docs/pricing/joyo-keluarga.md sections 4.3, 4.4 and 5).
  *
  * The server decides whether the plan exists at all (`/api/config.keluarga`, `household.get.enabled`, both off while
- * KELUARGA_ENABLED is off). On top of that the iOS paywall keeps the Keluarga switch hidden until App Review has
- * answered the cross-account question and the App Store products are live (phase 6): flip this constant in a store
- * build, never by OTA, because the paywall must match what review saw.
+ * KELUARGA_ENABLED is off). iOS shows the Keluarga switch from 1.1.5, submitted together with its App Store products
+ * (App Review answered case 103023124165 on 2026-12-09: no preapproval, submit it for review). Change this constant only
+ * in a store build, never by OTA, because the paywall must match what review saw.
  */
-export const KELUARGA_IOS_ENABLED = false;
+export const KELUARGA_IOS_ENABLED = true;
 
 /** App Store Connect subscriptions in group "JoyoRogo Pro", ranked above `founder.*`, Family Sharing off. */
 export const KELUARGA_APPLE_PRODUCT_IDS = {
