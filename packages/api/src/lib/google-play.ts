@@ -7,12 +7,13 @@ import type { FounderPlan } from "./tiers";
 // Google Play Billing, server side: service-account auth, the Android
 // Publisher API calls we need (purchases.subscriptionsv2.get, subscriptions
 // acknowledge) and Pub/Sub push authentication. WebCrypto + fetch only, so it
-// runs on Cloudflare Workers. Two Play apps sell JoyoRogo Pro: JoyoRogo (one
-// subscription `pro`, base plans `monthly` / `yearly`) and JoyoFit (two
-// subscriptions, `pro.monthly` / `pro.yearly`, one base plan each).
+// runs on Cloudflare Workers. Three Play apps sell Joyo Pro: JoyoRogo and
+// JoyoArto (one subscription `pro` each, base plans `monthly` / `yearly`) and
+// JoyoFit (two subscriptions, `pro.monthly` / `pro.yearly`, one base plan each).
 
 export const DEFAULT_GOOGLE_PLAY_PACKAGE = "com.joyodigitama.joyorogo";
 export const JOYOFIT_GOOGLE_PLAY_PACKAGE = "com.joyodigitama.joyofit";
+export const JOYOARTO_GOOGLE_PLAY_PACKAGE = "com.joyodigitama.joyoarto";
 
 /** JoyoRogo's Joyo Keluarga subscription (docs/pricing/joyo-keluarga.md 4.4): credits the payer's household. */
 export const GOOGLE_PLAY_KELUARGA_PRODUCT_ID = "keluarga";
@@ -26,6 +27,9 @@ export const GOOGLE_PLAY_PRODUCTS: Record<string, Record<string, Record<string, 
   [JOYOFIT_GOOGLE_PLAY_PACKAGE]: {
     "com.joyodigitama.joyofit.pro.monthly": { monthly: "monthly" },
     "com.joyodigitama.joyofit.pro.yearly": { yearly: "yearly" },
+  },
+  [JOYOARTO_GOOGLE_PLAY_PACKAGE]: {
+    pro: { monthly: "monthly", yearly: "yearly" },
   },
 };
 
@@ -51,9 +55,11 @@ export function googleProductKind(packageName: string, productId: string): PaidP
   return packageName === DEFAULT_GOOGLE_PLAY_PACKAGE && productId === GOOGLE_PLAY_KELUARGA_PRODUCT_ID ? "keluarga" : "pro";
 }
 
-/** The app that sold a Play order, as the ledger's `payment.source`: "joyofit" for JoyoFit's package, null for JoyoRogo's. */
-export function googleStoreSource(packageName: string): "joyofit" | null {
-  return packageName === JOYOFIT_GOOGLE_PLAY_PACKAGE ? "joyofit" : null;
+/** The app that sold a Play order, as the ledger's `payment.source`: "joyofit" / "joyoarto" for the sibling apps' packages, null for JoyoRogo's. */
+export function googleStoreSource(packageName: string): "joyofit" | "joyoarto" | null {
+  if (packageName === JOYOFIT_GOOGLE_PLAY_PACKAGE) return "joyofit";
+  if (packageName === JOYOARTO_GOOGLE_PLAY_PACKAGE) return "joyoarto";
+  return null;
 }
 
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
@@ -66,7 +72,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export type GooglePlayEnv = {
   /** Service account key JSON (Play Console API access). Unset = Play billing off. */
   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON?: string;
-  /** Enabled Play packages, comma separated. Defaults to com.joyodigitama.joyorogo,com.joyodigitama.joyofit. */
+  /** Enabled Play packages, comma separated. Defaults to every package in GOOGLE_PLAY_PRODUCTS. */
   GOOGLE_PLAY_PACKAGE_NAMES?: string;
   /** Emails (comma separated) whose Play test purchases credit full periods. */
   GOOGLE_PLAY_TEST_EMAILS?: string;

@@ -75,7 +75,7 @@ describe("googlePlayConfig", () => {
       clientEmail: "svc@p.iam.gserviceaccount.com",
       privateKeyPem: "k",
       tokenUri: "https://oauth2.googleapis.com/token",
-      packageNames: ["com.joyodigitama.joyorogo", "com.joyodigitama.joyofit"],
+      packageNames: ["com.joyodigitama.joyorogo", "com.joyodigitama.joyofit", "com.joyodigitama.joyoarto"],
       testEmails: [],
       pushEmail: null,
       pushToken: null,
@@ -312,7 +312,7 @@ describe("googlePlanFor", () => {
         GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: account,
         GOOGLE_PLAY_PACKAGE_NAMES: "id.example.app",
       })?.packageNames,
-    ).toEqual([ROGO, FIT]);
+    ).toEqual([ROGO, FIT, "com.joyodigitama.joyoarto"]);
   });
 });
 
